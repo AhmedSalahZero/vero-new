@@ -6358,21 +6358,32 @@ class Study extends Model
         $studyMonthsForViews = $this->getStudyDates();
         $studyMonthsForViews = array_slice($studyMonthsForViews, 0, $this->getViewStudyEndDateAsIndex()+1);
         $sumKeys = array_keys($studyMonthsForViews);
-        $securitizationLoanSchedules = DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('securitization_loan_schedules')->where('study_id', $this->id)->get();
+        $securitizationLoanSchedules = DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('securitization_loan_schedules')
+            ->join('securitizations', 'securitizations.id', '=', 'securitization_loan_schedules.securitization_id')
+            ->where('securitization_loan_schedules.study_id', $this->id)
+            ->get(['securitization_loan_schedules.*', 'securitizations.securitization_date']);
         $totalCollectionRevenueAmounts = [];
-        $totalEarlySettlementExpenseAmount = 0 ;
-        $totalSecuritizationExpenseAmount = 0 ;
-        $totalSecuritizationGainOrLossAmount = 0 ;
-        $totalBankEndBalanceSum = 0 ;
-        $totalSecuritizationNpvAmount = 0 ;
+        /**
+         * * كل توريق بمبالغه في شهر البيع بتاعه ، زي صفحات Cash In/Out وقائمة الدخل. قبل كده كانوا كلهم بيتجمعوا على شهر
+         * * واحد: شهر بيع آخر قرض متباع ($securitizationDateIndex من الـ loops اللي تحت). ولو مفيش ولا قرض متباع (توريق
+         * * على شهر مفيهوش صرف ، عليه مصاريف بس) كان شهر آخر قرض خالص ، وده null لو مش متباع ، فالمبالغ بتضيع. مثال: دراسة
+         * * 163 بتبيع في شهر 11 و23 و35 ، والـ NPV كله (2,047,674,984.74) كان على شهر 35 ، فالـ Net Cash كان ناقص
+         * * 160,919,916.47 من شهر 11 ، والميزانية مش متزنة لحد شهر 35 ، وربح بيع 2027 و2028 بيتحسب ضريبته في 2029.
+         */
+        $amountsPerSaleMonth = [
+            'net_present_value' => [],
+            'bank_portfolio_end_balance_sum' => [],
+            'early_settlements_expense_amount' => [],
+            'securitization_expense_amount' => [],
+            'securitization_profit_or_loss' => [],
+        ];
         foreach ($securitizationLoanSchedules as $securitizationLoanSchedule) {
             $collectionRevenueAmounts = json_decode($securitizationLoanSchedule->collection_revenue_amounts, true);
             $totalCollectionRevenueAmounts = HArr::sumAtDates([$totalCollectionRevenueAmounts,$collectionRevenueAmounts], $sumKeys);
-            $totalEarlySettlementExpenseAmount+=$securitizationLoanSchedule->early_settlements_expense_amount;
-            $totalSecuritizationExpenseAmount+=$securitizationLoanSchedule->securitization_expense_amount;
-            $totalSecuritizationGainOrLossAmount+=$securitizationLoanSchedule->securitization_profit_or_loss;
-            $totalBankEndBalanceSum+=$securitizationLoanSchedule->bank_portfolio_end_balance_sum;
-            $totalSecuritizationNpvAmount +=$securitizationLoanSchedule->net_present_value;
+            $saleMonth = (int) $securitizationLoanSchedule->securitization_date;
+            foreach (array_keys($amountsPerSaleMonth) as $column) {
+                $amountsPerSaleMonth[$column][$saleMonth] = ($amountsPerSaleMonth[$column][$saleMonth] ?? 0) + (float) $securitizationLoanSchedule->{$column};
+            }
         }
         $securitizationRevenueTypes = [Study::LEASING,Study::IJARA,Study::MICROFINANCE];
         $loanSchedulePayments = DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('loan_schedule_payments')->where('study_id', $this->id)->where('portfolio_loan_type', 'portfolio')->whereIn('revenue_stream_type', $securitizationRevenueTypes)->get();
@@ -6427,19 +6438,19 @@ class Study extends Model
 		
         DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('income_statement_reports')->where('study_id', $this->id)->update([
            'securitization_collection_revenues'=>json_encode($totalCollectionRevenueAmounts),
-           'securitization_early_settlement_expense'=>[$securitizationDateIndex=>$totalEarlySettlementExpenseAmount],
-           'securitization_expense'=> [$securitizationDateIndex=>$totalSecuritizationExpenseAmount],
-           'securitization_gain_or_loss'=>[$securitizationDateIndex=>$totalSecuritizationGainOrLossAmount],
+           'securitization_early_settlement_expense'=>$amountsPerSaleMonth['early_settlements_expense_amount'],
+           'securitization_expense'=> $amountsPerSaleMonth['securitization_expense_amount'],
+           'securitization_gain_or_loss'=>$amountsPerSaleMonth['securitization_profit_or_loss'],
            'securitization_reverse_interest_revenues'=>json_encode(HArr::MultiplyWithNumber($totalPortfolioInterest, -1)),
            'securitization_reverse_loan_interest_expense'=>json_encode(HArr::MultiplyWithNumber($totalBankPortfolioInterest, -1))
         ]);
         
         DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('cashflow_statement_reports')->where('study_id', $this->id)->update([
             'securitization_collection_revenues'=>json_encode($totalCollectionRevenueAmounts),
-            'securitization_early_settlement_expense'=>[$securitizationDateIndex=>$totalEarlySettlementExpenseAmount],
-            'securitization_expense'=> [$securitizationDateIndex=>$totalSecuritizationExpenseAmount],
-            'securitization_npv'=> [$securitizationDateIndex=>$totalSecuritizationNpvAmount],
-            'securitization_bank_settlement'=> [$securitizationDateIndex=>$totalBankEndBalanceSum],
+            'securitization_early_settlement_expense'=>$amountsPerSaleMonth['early_settlements_expense_amount'],
+            'securitization_expense'=> $amountsPerSaleMonth['securitization_expense_amount'],
+            'securitization_npv'=> $amountsPerSaleMonth['net_present_value'],
+            'securitization_bank_settlement'=> $amountsPerSaleMonth['bank_portfolio_end_balance_sum'],
             'securitization_reverse_collection'=>json_encode($totalPortfolioSchedulePayments),
             'securitization_reverse_loan_payment'=>json_encode($totalBankPortfolioSchedulePayments),
         ]);
