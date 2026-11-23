@@ -88,7 +88,21 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 		$openingBalanceDateOfCurrentAccount = $financialInstitutionAccountForFeesAndCommission->getOpeningBalanceDate();
 		$isOpeningBalance = $letterOfGuaranteeIssuance->isOpeningBalance();
 		$letterOfGuaranteeIssuance->storeCommissionAmountCreditBankStatement( $lgCommissionInterval ,  $numberOfIterationsForQuarter ,  $issuanceDate, $openingBalanceDateOfCurrentAccount,$maxLgCommissionAmount, $financialInstitutionAccountIdForFeesAndCommission, $transactionName, $lgType, $isOpeningBalance,$lgRenewalDateHistoryId);
-		
+		/**
+		 * * تجديد بعد تخفيض : أرباع التجديد ده على المتبقي ، زي ما شاشة
+		 * * التخفيض بتعمل. قبل كده كانت بتطلع على المبلغ الكامل
+		 */
+		if ($letterOfGuaranteeIssuance->advancedPaymentHistories()->exists()) {
+			$letterOfGuaranteeIssuance->recalculateCommissionRowsAfter($expiryDate, $lgRenewalDateHistoryId);
+		}
+		/**
+		 * * تجديد لخطاب ملغي (بيتعمل لما المستخدم يدخّل تاريخ خطاب قديم) :
+		 * * أرباعه اللي بعد الإلغاء ماتتخصمش. قبل كده كانت بتتعمل active
+		 * * وبتتخصم على طول (خطاب 134 : 1,838.91 بعد الإلغاء)
+		 */
+		if ($letterOfGuaranteeIssuance->isCancelled() && $letterOfGuaranteeIssuance->cancellation_date) {
+			$letterOfGuaranteeIssuance->deactivateCommissionRowsAfter(Carbon::make($letterOfGuaranteeIssuance->cancellation_date)->format('Y-m-d'), $lgRenewalDateHistoryId);
+		}
 	}
 	public function edit(Request $request , Company $company ,  LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance , LgRenewalDateHistory $LgRenewalDateHistory){
 		$renewalDateHistories = $letterOfGuaranteeIssuance->renewalDateHistories;
@@ -111,7 +125,12 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 
 		$renewalFeesCurrentAccountBankStatement = $letterOfGuaranteeIssuance->renewalFeesCurrentAccountBankStatement($expiryDate) ;
 		$financialInstitution = $letterOfGuaranteeIssuance->financialInstitutionBank;
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($LgRenewalDateHistory->commissionCurrentBankStatements()->withoutGlobalScope('only_active')->get());
+		/**
+		 * * قيود الأرباع اللي اتأكدت في أودو بتتمسح مع صفوفها
+		 */
+		$renewalCommissionRows = $LgRenewalDateHistory->commissionCurrentBankStatements()->withoutGlobalScope('only_active')->get();
+		CurrentAccountBankStatement::unlinkCommissionEntriesFromOdoo($company, $renewalCommissionRows);
+		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($renewalCommissionRows);
 		$transactionName = $letterOfGuaranteeIssuance->getTransactionName();
 		$lgType = $letterOfGuaranteeIssuance->getLgType();
 		$financialInstitutionAccount = FinancialInstitutionAccount::find($letterOfGuaranteeIssuance->lg_fees_and_commission_account_id);
@@ -142,7 +161,12 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 	public function destroy( Company $company ,  LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance , LgRenewalDateHistory $LgRenewalDateHistory)
 	{
 		
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($LgRenewalDateHistory->commissionCurrentBankStatements()->withoutGlobalScope('only_active')->get());
+		/**
+		 * * قيود الأرباع اللي اتأكدت في أودو بتتمسح مع صفوفها
+		 */
+		$renewalCommissionRows = $LgRenewalDateHistory->commissionCurrentBankStatements()->withoutGlobalScope('only_active')->get();
+		CurrentAccountBankStatement::unlinkCommissionEntriesFromOdoo($company, $renewalCommissionRows);
+		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($renewalCommissionRows);
 		$oldRenewalDate = $letterOfGuaranteeIssuance->getRenewalDate();
 		$expiryDate = $letterOfGuaranteeIssuance->getRenewalDateBefore($oldRenewalDate);
 		$renewalFeesCurrentAccountBankStatement = $letterOfGuaranteeIssuance->renewalFeesCurrentAccountBankStatement($expiryDate) ;
