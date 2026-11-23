@@ -153,6 +153,13 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 		$LgRenewalDateHistory->delete();
 		$letterOfGuaranteeIssuance = $letterOfGuaranteeIssuance->refresh();
 		$lastHistory = $letterOfGuaranteeIssuance->renewalDateHistories->last();
+		/**
+		 * * حذف الخطاب كله بيمسح تجديداته واحد ورا التاني ، فممكن مايفضلش
+		 * * ولا تاريخ. قبل كده كان بيضرب 500 ، وأي خطاب اتجدد مكانش بيتمسح
+		 */
+		if (! $lastHistory) {
+			return redirect()->route('letter.of.issuance.renewal.date',['company'=>$company->id,'letterOfGuaranteeIssuance'=>$letterOfGuaranteeIssuance->id]);
+		}
 		$letterOfGuaranteeIssuance->update([
 			'renewal_date'=>$lastHistory->renewal_date 
 			]) ; 
