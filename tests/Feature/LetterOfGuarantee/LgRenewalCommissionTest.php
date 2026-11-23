@@ -24,7 +24,7 @@ class LgRenewalCommissionTest extends LgCommissionTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        // رسوم التجديد بتروح أودو بخدمة مش متبدلة : بداية الربط في المستقبل تمنعها
+        // رسوم التجديد مش موضوع التستات دي (ليها LgRenewalFeesOdooTest) : بداية الربط في المستقبل بتمنعها
         DB::table('companies')->where('id', $this->company->id)->update(['odoo_integration_start_date' => now()->addYears(5)->format('Y-m-d')]);
         $this->company->refresh();
     }

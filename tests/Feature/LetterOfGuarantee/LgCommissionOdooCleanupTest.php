@@ -22,7 +22,7 @@ class LgCommissionOdooCleanupTest extends LgCommissionTestCase
     {
         parent::setUp();
 
-        // تجديد الخطاب قبل بداية الربط ، عشان رسوم التجديد ماتروحش أودو حقيقي
+        // رسوم التجديد مش موضوع التست ده (ليها LgRenewalFeesOdooTest) : بداية الربط في المستقبل بتمنعها
         DB::table('companies')->where('id', $this->company->id)->update(['odoo_integration_start_date' => now()->addYear()->format('Y-m-d')]);
         $this->company->refresh();
 

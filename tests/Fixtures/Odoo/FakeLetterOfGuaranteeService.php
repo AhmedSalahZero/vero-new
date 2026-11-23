@@ -19,6 +19,9 @@ class FakeLetterOfGuaranteeService extends LetterOfGuaranteeService
     /** @var list<int> */
     public array $unlinked = [];
 
+    /** @var list<string> كل create و unlink بالترتيب ، زي 'create:900001' و 'unlink:700' */
+    public array $calls = [];
+
     public bool $failOnCreate = false;
 
     public bool $failOnUnlink = false;
@@ -40,6 +43,7 @@ class FakeLetterOfGuaranteeService extends LetterOfGuaranteeService
         }
 
         $journalEntryId = ++$this->nextJournalEntryId;
+        $this->calls[] = 'create:'.$journalEntryId;
         $this->created[] = ['date' => $date, 'amount' => $amount, 'ref' => $ref, 'journal_entry_id' => $journalEntryId];
 
         return [
@@ -55,6 +59,7 @@ class FakeLetterOfGuaranteeService extends LetterOfGuaranteeService
             throw new RuntimeException('Fake Odoo unlink failure');
         }
 
+        $this->calls[] = 'unlink:'.$journalEntryId;
         $this->unlinked[] = $journalEntryId;
     }
 
