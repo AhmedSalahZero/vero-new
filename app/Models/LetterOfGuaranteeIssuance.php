@@ -665,15 +665,28 @@ class LetterOfGuaranteeIssuance extends Model
 
         $company = $this->company;
         
+        $lgJournalColumnNames = ['journal_entry_id','commission_fees_journal_entry_id','issuance_fees_journal_entry_id','cancel_journal_entry_id'];
+
+        /**
+         * * قيود أرباع الإصدار اللي اتأكدت بـ Confirm. أرباع التجديدات
+         * * بتتمسح في destroy بتاع التجديد تحت. أول ربع في الخطاب الجديد
+         * * قيده هو نفس قيد الخطاب ، فمابيتمسحش مرتين
+         */
+        CurrentAccountBankStatement::unlinkCommissionEntriesFromOdoo(
+            $company,
+            CurrentAccountBankStatement::withoutGlobalScope('only_active')->where('letter_of_guarantee_issuance_id', $this->id)->where('is_commission_fees', 1)->whereNull('lg_renewal_date_history_id')->get(),
+            array_filter(array_map(fn (string $column) => (int) $this->{$column}, $lgJournalColumnNames))
+        );
+
         if ($company->hasOdooIntegrationCredentials()) {
-            foreach (['journal_entry_id','commission_fees_journal_entry_id','issuance_fees_journal_entry_id','cancel_journal_entry_id'] as $journalColumnName) {
+            foreach ($lgJournalColumnNames as $journalColumnName) {
                 $currentJournalEntryId = $this->{$journalColumnName};
                 if ($currentJournalEntryId) {
                     /**
                      * * بنمرر ال id كقيمة لأن الصف هيتحذف قبل ما الاستدعاء يتنفذ
                      */
                     OdooSync::defer(function () use ($company, $currentJournalEntryId) {
-                        (new LetterOfGuaranteeService($company))->unlink($currentJournalEntryId);
+                        app(LetterOfGuaranteeService::class, ['company' => $company])->unlink($currentJournalEntryId);
                     }, null, 'Unlink Odoo journal entry #'.$currentJournalEntryId);
                 }
 
@@ -919,7 +932,7 @@ class LetterOfGuaranteeIssuance extends Model
         }
         
         $analytic_distribution = $this->formatAnalysisDistribution() ;
-        $odooLetterOfGuaranteeIssuance = new LetterOfGuaranteeService($company);
+        $odooLetterOfGuaranteeIssuance = app(LetterOfGuaranteeService::class, ['company' => $company]);
         $issuanceFees  = $this->getIssuanceFees();
         $fromAccountNumber = $financialInstitutionAccountForCommissionAndFees->getAccountNumber();
         $journalId = $financialInstitutionAccountForCommissionAndFees->financialInstitution->getJournalIdForAccount(27, $fromAccountNumber);
@@ -937,7 +950,7 @@ class LetterOfGuaranteeIssuance extends Model
             $this->odoo_issuance_fees_reference=$result['reference'];
             $this->save();
         }
-        $commissionFees = $this->getLgCommissionAmount();
+        $commissionFees = $this->getCommissionFeesPerPeriod();
         if ($commissionFees > 0) {
             $ref = $lgType . ' Commission Fees';
             $message = $ref;
@@ -947,7 +960,127 @@ class LetterOfGuaranteeIssuance extends Model
             $this->commission_fees_journal_entry_id=$result['journal_entry_id'];
             $this->odoo_commission_fees_reference=$result['reference'];
             $this->save();
+            $this->linkCommissionEntryToFirstPeriodRow((int) $result['journal_entry_id'], $result['reference']);
         }
+    }
+
+    /**
+     * * عمولة الفترة (ربع أو سنة) زي ما البنك بيخصمها : الأكبر بين العمولة
+     * * والحد الأدنى. نفس الرقم اللي بيتكتب في صف كشف الحساب وقت الإصدار
+     */
+    public function getCommissionFeesPerPeriod(): float
+    {
+        return max((float) $this->getLgCommissionAmount(), (float) $this->min_lg_commission_fees);
+    }
+
+    /**
+     * * بعد إلغاء الخطاب البنك مابيخصمش عمولة. صفوف العمولة اللي تاريخها
+     * * بعد تاريخ الإلغاء بتبقى inactive ، و ReactiveCurrentAccountStatement
+     * * مابيفعّلهاش طول ما الخطاب ملغي. لو رجع Running بتتفعّل لما ميعادها
+     * * ييجي. الربع اللي تاريخه = تاريخ الإلغاء بيفضل
+     *
+     * * الربع المتأكد في أودو مايتغيرش : المستخدم أكّد إن البنك خصمه فعلًا
+     *
+     * * update بالـ model عشان رصيد الكشف يتعاد لو الصف كان active (إلغاء
+     * * بتاريخ قديم). الصفوف اللي inactive أصلًا مش بترجع من الـ query
+     */
+    public function deactivateCommissionRowsAfter(string $cancellationDate, ?int $onlyRenewalHistoryId = null): void
+    {
+        CurrentAccountBankStatement::where('letter_of_guarantee_issuance_id', $this->id)
+            ->where('is_commission_fees', 1)
+            ->whereNull('lg_commission_fees_journal_entry_id')
+            ->where('date', '>', $cancellationDate)
+            ->when($onlyRenewalHistoryId, fn ($query) => $query->where('lg_renewal_date_history_id', $onlyRenewalHistoryId))
+            ->orderBy('full_date')
+            ->get()
+            ->each(fn (CurrentAccountBankStatement $row) => $row->update(['is_active' => 0]));
+    }
+
+    /**
+     * * الرجوع لـ Running : الأرباع اللي الإلغاء وقّفها وميعادها جه بترجع
+     * * تتحسب على طول. من غيره كانت بتستنى ReactiveCurrentAccountStatement ،
+     * * ودي بتشتغل بس لما حد يفتح الصفحة الرئيسية ، وفي الوقت ده كشف الحساب
+     * * مش حاسبها والتدفق النقدي حاسبها
+     */
+    public function reactivateDueCommissionRows(): void
+    {
+        CurrentAccountBankStatement::withoutGlobalScope('only_active')
+            ->where('letter_of_guarantee_issuance_id', $this->id)
+            ->where('is_commission_fees', 1)
+            ->where('is_active', 0)
+            ->where('date', '<=', now()->format('Y-m-d'))
+            ->orderBy('full_date')
+            ->get()
+            ->each(fn (CurrentAccountBankStatement $row) => $row->update(['is_active' => 1]));
+    }
+
+    /**
+     * * بعد تخفيض مبلغ الخطاب البنك بيحسب العمولة الجاية على المتبقي
+     *
+     * * كل صف عمولة تاريخه من $fromDate ولقدام (حتى صفوف التجديد) ومش متأكد
+     * * في أودو بيتحسب = الأكبر بين الحد الأدنى و
+     * * (العمولة × المتبقي في تاريخ الصف ÷ مبلغ الخطاب). التخفيض اللي بنفس
+     * * تاريخ الصف بيتحسب له
+     *
+     * * مثال خطاب 124 : 76,915.44 × (12,819,240 − 8,294,461.75) ÷ 12,819,240 = 27,148.67
+     *
+     * * بالنسبة مش بالـ rate ، عشان مايعتمدش على إن حقل النسبة متسجل ، ومن
+     * * غير تخفيض بيرجع لنفس العمولة الأصلية بالظبط
+     *
+     * * $onlyRenewalHistoryId : التجديد بيعيد حساب أرباعه هو بس ، عشان
+     * * مايكتبش فوق تعديلات يدوية على صفوف تانية
+     */
+    public function recalculateCommissionRowsAfter(string $fromDate, ?int $onlyRenewalHistoryId = null): void
+    {
+        $lgAmount = (float) $this->getLgAmount();
+        if ($lgAmount <= 0) {
+            return;
+        }
+        $decreases = $this->advancedPaymentHistories()->get(['date', 'amount']);
+
+        CurrentAccountBankStatement::withoutGlobalScope('only_active')
+            ->where('letter_of_guarantee_issuance_id', $this->id)
+            ->where('is_commission_fees', 1)
+            ->whereNull('lg_commission_fees_journal_entry_id')
+            ->where('date', '>=', $fromDate)
+            ->when($onlyRenewalHistoryId, fn ($query) => $query->where('lg_renewal_date_history_id', $onlyRenewalHistoryId))
+            ->orderBy('full_date')
+            ->get()
+            ->each(function (CurrentAccountBankStatement $row) use ($decreases, $lgAmount) {
+                $rowDate = Carbon::make($row->date)->format('Y-m-d');
+                $decreasedUntilRow = (float) $decreases
+                    ->filter(fn ($decrease) => Carbon::make($decrease->date)->format('Y-m-d') <= $rowDate)
+                    ->sum('amount');
+                $remaining = max(0, $lgAmount - $decreasedUntilRow);
+                $credit = max((float) $this->min_lg_commission_fees, round((float) $this->getLgCommissionAmount() * $remaining / $lgAmount, 2));
+                if (abs($credit - (float) $row->credit) >= 0.01) {
+                    $row->handleFullDateAfterDateEdit($rowDate, 0, $credit);
+                }
+            });
+    }
+
+    /**
+     * * قيد أول فترة بيتعمل وقت الإصدار ومتسجل على الخطاب ، بس زرار
+     * * Confirm في كشف الحساب بيدور على قيد الصف نفسه. فبنسجله على صف أول
+     * * فترة كمان ، عشان Confirm يمسحه ويعمل الجديد بدل ما يكرره
+     *
+     * * DB::table عمدًا : العمودين دول مالهمش علاقة بالرصيد ، والـ model
+     * * events بتعيد حساب كشف الحساب كله
+     */
+    protected function linkCommissionEntryToFirstPeriodRow(int $journalEntryId, ?string $reference): void
+    {
+        DB::table('current_account_bank_statements')
+            ->where('letter_of_guarantee_issuance_id', $this->id)
+            ->where('is_commission_fees', 1)
+            ->whereNull('lg_renewal_date_history_id')
+            ->whereNull('lg_commission_fees_journal_entry_id')
+            ->where('date', Carbon::make($this->getIssuanceDate())->format('Y-m-d'))
+            ->orderBy('id')
+            ->limit(1)
+            ->update([
+                'lg_commission_fees_journal_entry_id' => $journalEntryId,
+                'odoo_lg_commission_fees_reference' => $reference,
+            ]);
     }
     
     public function handleLgIssuanceCashCoverForOdoo()
