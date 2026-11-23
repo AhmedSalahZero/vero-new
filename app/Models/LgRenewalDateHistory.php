@@ -95,6 +95,14 @@ class LgRenewalDateHistory extends Model
     public function unlinkRenewalFeesForOddo()
     {
         $company = $this->company;
+        /**
+         * * من غير الشرط ده خدمة أودو كانت بترمي exception لو الشركة مالهاش
+         * * أودو أو المستخدم مالوش بيانات أودو ، فتعديل أو حذف التجديد كان
+         * * بيضرب 500 (نفس الشرط اللي في cashvero)
+         */
+        if (! $company->hasOdooIntegrationCredentials()) {
+            return;
+        }
         $odooLetterOfGuaranteeIssuance = new LetterOfGuaranteeService($company);
         if ($journalId = $this->renewal_fees_journal_entry_id) {
             $odooLetterOfGuaranteeIssuance->unlink($journalId);
