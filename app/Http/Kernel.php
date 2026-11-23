@@ -66,5 +66,6 @@ class Kernel extends HttpKernel
 		'isPropertyManagement'=>PropertyManagementServiceMiddleware::class,
 		'superAdmin'=>\App\Http\Middleware\EnsureSuperAdmin::class,
 		'noLocalPartnersForOdoo'=>\App\Http\Middleware\PreventLocalPartnerCreationForOdooCompanies::class,
+		'lgOdooUser'=>\App\Http\Middleware\RequireOdooUserForOdooCompanyLetterOfGuarantee::class,
     ];
 }
