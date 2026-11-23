@@ -272,7 +272,120 @@ class Study extends Model
     const REVERSE_FACTORING ='reverse-factoring';
     const FACTORING_CATEGORY_ID = 'factoring-category-id';
 
-        
+    /**
+     * * الأعمدة اللي recalculateCashflowStatement بيجمعها في الـ Net Cash (الداخل والخارج) ، واللي
+     * * calculateCorporateTaxesFromIncomeStatementReport بيحسب منها الربح قبل الضريبة. هي هي اللي أمر non-banking:audit
+     * * بيقارنها بسطور الصفحات (StatementChecks).
+     */
+    public const CASHFLOW_CASH_IN_COLUMNS = [
+        'direct-factoring_collection',
+        'direct-factoring_loan_withdrawal_amount',
+        'total_existing_other_debtors_collection',
+        'existing_portfolio_collection',
+        'ffe_loan_withdrawal',
+        'ijara_collection',
+        'ijara_loan_withdrawal_amount',
+        'leasing_collection',
+        'leasing_loan_withdrawal_amount',
+        'microfinance_collection',
+        'consumer-finance_collection',
+        'microfinance_loan_withdrawal_amount',
+        'total_other_long_term_asset_collections',
+        'portfolio-mortgage_collection',
+        'portfolio-mortgage_loan_withdrawal_amount',
+        'consumer-finance_loan_withdrawal_amount',
+        'reverse-factoring_collection',
+        'reverse-factoring_loan_withdrawal_amount',
+        'securitization_collection_revenues',
+        'securitization_npv',
+        'total_admin_fees',
+        'interest_corridor_changes',
+    ];
+    public const CASHFLOW_CASH_OUT_COLUMNS = [
+        'opening_dividend_payments',
+        'direct-factoring_payment',
+        'direct-factoring_bank_interest',
+        'total_existing_long_term_loans_payment',
+        'total_existing_other_creditors_payment',
+        'total_existing_other_long_term_liabilities_payment',
+        'existing_portfolio_loans_payment',
+        'total_expense_payments',
+        'fixed_asset_loan_schedule_payments',
+        'fixed_asset_payments',
+        'ijara_payment',
+        'leasing_payment',
+        'microfinance_payment',
+        'consumer-finance_payment',
+        'portfolio-mortgage_payment',
+        'reverse-factoring_payment',
+        'salary_payments',
+        'salary_tax_social_insurance_payments',
+        'securitization_bank_settlement',
+        'securitization_early_settlement_expense',
+        'securitization_expense',
+        'withhold_payments',
+        'total_fixed_asset_replacement_costs',
+        'leasing_disbursements',
+        'direct-factoring_disbursements',
+        'ijara_disbursements',
+        'reverse-factoring_disbursements',
+        'portfolio-mortgage_disbursements',
+        'microfinance_disbursements',
+        'corporate_taxes_payments',
+        'loans_interest_corridor_changes',
+        'rent_payment',
+        'new_branches_rent_payments',
+    ];
+    public const TAX_REVENUE_COLUMNS = [
+        'existing_interests_revenues',
+        'interest_corridor_changes',
+        'securitization_reverse_interest_revenues',
+        'securitization_collection_revenues',
+        'leasing_revenue',
+        'direct-factoring_revenue',
+        'reverse-factoring_revenue',
+        'ijara_revenue',
+        'portfolio-mortgage_revenue',
+        'microfinance_revenue',
+        'consumer-finance_revenue',
+        'interest_cash_surplus',
+        'securitization_gain_or_loss',
+        'total_admin_fees',
+    ];
+    public const TAX_EXPENSE_COLUMNS = [
+        'existing_interests_expense',
+        'loans_interest_corridor_changes',
+        'existing_loans_interests_expense',
+        'fixed_asset_loan_interest_expenses',
+        'securitization_reverse_loan_interest_expense',
+        'securitization_early_settlement_expense',
+        'securitization_expense',
+        'leasing_bank_interest',
+        'direct-factoring_bank_interest',
+        'reverse-factoring_bank_interest',
+        'ijara_bank_interest',
+        'portfolio-mortgage_bank_interest',
+        'microfinance_bank_interest',
+        'consumer-finance_bank_interest',
+        'total_manpower_expenses',
+        'existing_ecl_expenses',
+        'non_performing_existing_ecl_expenses',
+        'ecl_expenses',
+        'depreciation_expenses',
+        'opening_depreciation_expenses',
+        'oda_interests',
+        'total_cost-of-service',
+        'total_marketing-expense',
+        'total_other-operation-expense',
+        'total_sales-expense',
+        'total_general-expense',
+        'right_of_user_amortization',
+        'rent_interest',
+        'new_branches_rent_interest',
+        'new_branches_rent_amortization',
+    ];
+
+
     protected $connection= 'non_banking_service';
     protected $table = 'studies';
 	public $force_yearly = false;
@@ -1955,54 +2068,8 @@ class Study extends Model
     public function calculateCorporateTaxesFromIncomeStatementReport(IncomeStatementReport $incomeStatementReport, array $yearWithItsMonths, int $startDateAsIndex, int $endDateAsIndex, array $dateIndexWithDate, array $earlierYearsProfitBeforeTax = [])
     {
         $sumKeys = range($startDateAsIndex, $endDateAsIndex);
-        $revenues = [
-                'existing_interests_revenues',
-				'interest_corridor_changes',
-                'securitization_reverse_interest_revenues',
-                'securitization_collection_revenues',
-                'leasing_revenue',
-                'direct-factoring_revenue',
-                'reverse-factoring_revenue',
-                'ijara_revenue',
-                'portfolio-mortgage_revenue',
-                'microfinance_revenue',
-                'consumer-finance_revenue',
-                'interest_cash_surplus',
-                'securitization_gain_or_loss',
-                'total_admin_fees'
-];
-        $expenses = [
-            'existing_interests_expense',
-			'loans_interest_corridor_changes',
-            'existing_loans_interests_expense',
-            'fixed_asset_loan_interest_expenses',
-            'securitization_reverse_loan_interest_expense',
-            'securitization_early_settlement_expense',
-            'securitization_expense',
-            'leasing_bank_interest',
-            'direct-factoring_bank_interest',
-            'reverse-factoring_bank_interest',
-            'ijara_bank_interest',
-            'portfolio-mortgage_bank_interest',
-            'microfinance_bank_interest',
-            'consumer-finance_bank_interest',
-            'total_manpower_expenses',
-            'existing_ecl_expenses',
-            'non_performing_existing_ecl_expenses',
-            'ecl_expenses',
-            'depreciation_expenses',
-            'opening_depreciation_expenses',
-            'oda_interests',
-            'total_cost-of-service',
-            'total_marketing-expense',
-            'total_other-operation-expense',
-            'total_sales-expense',
-            'total_general-expense',
-			'right_of_user_amortization',
-			'rent_interest',
-			'new_branches_rent_interest',
-			'new_branches_rent_amortization',
-        ];
+        $revenues = self::TAX_REVENUE_COLUMNS;
+        $expenses = self::TAX_EXPENSE_COLUMNS;
         
         $totalRevenues = [];
         $totalExpenses = [];
@@ -2049,68 +2116,14 @@ class Study extends Model
     {
 
         $this->calculateSecuritizationLoans();
+        $this->refreshTotalAdminFees();
+        // both written to the database just now: the loop below reads them (and the tax its income statement columns)
+        $this->load(['cashflowStatementReport', 'incomeStatementReport']);
         $cashflowStatement = $this->cashflowStatementReport;
         $studyDates = $this->getStudyDates();
-        $cashInColumnNames = [
-            'direct-factoring_collection',
-            'direct-factoring_loan_withdrawal_amount',
-            'total_existing_other_debtors_collection',
-            'existing_portfolio_collection',
-            'ffe_loan_withdrawal',
-            'ijara_collection',
-            'ijara_loan_withdrawal_amount',
-            'leasing_collection',
-            'leasing_loan_withdrawal_amount',
-            'microfinance_collection',
-            'consumer-finance_collection',
-            'microfinance_loan_withdrawal_amount',
-            'total_other_long_term_asset_collections',
-            'portfolio-mortgage_collection',
-            'portfolio-mortgage_loan_withdrawal_amount',
-            'consumer-finance_loan_withdrawal_amount',
-            'reverse-factoring_collection',
-            'reverse-factoring_loan_withdrawal_amount',
-            'securitization_collection_revenues',
-            'securitization_npv',
-            'total_admin_fees',
-			'interest_corridor_changes'
-        ];
+        $cashInColumnNames = self::CASHFLOW_CASH_IN_COLUMNS;
         
-        $cashOutColumnNames = [
-			'opening_dividend_payments',
-            'direct-factoring_payment',
-            'direct-factoring_bank_interest',
-            'total_existing_long_term_loans_payment',
-            'total_existing_other_creditors_payment',
-            'total_existing_other_long_term_liabilities_payment',
-            'existing_portfolio_loans_payment',
-            'total_expense_payments',
-            'fixed_asset_loan_schedule_payments',
-            'fixed_asset_payments',
-            'ijara_payment',
-            'leasing_payment',
-            'microfinance_payment',
-            'consumer-finance_payment',
-            'portfolio-mortgage_payment',
-            'reverse-factoring_payment',
-            'salary_payments',
-            'salary_tax_social_insurance_payments',
-            'securitization_bank_settlement',
-            'securitization_early_settlement_expense',
-            'securitization_expense',
-            'withhold_payments',
-            'total_fixed_asset_replacement_costs',
-            'leasing_disbursements',
-            'direct-factoring_disbursements',
-            'ijara_disbursements',
-            'reverse-factoring_disbursements',
-            'portfolio-mortgage_disbursements',
-            'microfinance_disbursements',
-            'corporate_taxes_payments',
-			'loans_interest_corridor_changes',
-			'rent_payment',
-			'new_branches_rent_payments',
-        ];
+        $cashOutColumnNames = self::CASHFLOW_CASH_OUT_COLUMNS;
         $odasWithdrawal = $cashflowStatement->oda_withdrawals;
         $openingCash = $cashflowStatement->opening_cash;
         $hasManualEquityInjection = $this->cashflowStatementReport->has_manual_equity_injection;
@@ -3966,22 +3979,11 @@ class Study extends Model
             $eclAndNewPortfolioFundingRate = $this->eclAndNewPortfolioFundingRates()->create($data);
         }
         
-        $studyMonthsForViews = $this->getStudyDates();
-        $studyMonthsForViews = array_slice($studyMonthsForViews, 0, $this->getViewStudyEndDateAsIndex()+1);
-        // $yearWithItsMonths=$this->getYearIndexWithItsMonths();
-        $sumKeys = array_keys($studyMonthsForViews);
         $this->refresh();
-        $totalAdminFees = [];
-        $this->eclAndNewPortfolioFundingRates->each(function (EclAndNewPortfolioFundingRate $eclAndNewPortfolioFunding) use ($sumKeys, &$totalAdminFees) {
-            $totalAdminFees = HArr::sumAtDates([$totalAdminFees , $eclAndNewPortfolioFunding->monthly_admin_fees_amounts ], $sumKeys);
-        });
         DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('cashflow_statement_reports')->where('study_id', $this->id)->update([
             $revenueStreamType.'_loan_withdrawal_amount'=>$monthlyNewLoansFundingValues,
-            'total_admin_fees'=>$totalAdminFees
         ]);
-        DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('income_statement_reports')->where('study_id', $this->id)->update([
-          'total_admin_fees'=>$totalAdminFees
-        ]);
+        $this->refreshTotalAdminFees();
         $this->refresh();
         return [
             'monthly_new_odas_funding_values'=>$monthlyNewOdasFundingValues,
@@ -3989,6 +3991,24 @@ class Study extends Model
             'eclAndNewPortfolioFundingRate'=>$eclAndNewPortfolioFundingRate
         ];
           
+    }
+    /**
+     * * مجموع الـ Admin Fees بتاع كل أنواع التمويل (monthly_admin_fees_amounts بتاع كل صف ECL) في total_admin_fees: في الكاش
+     * * (الـ Net Cash بيجمعه) وفي قائمة الدخل (الضريبة بتجمعه) ، زي سطر "Monthly Admin Fees" في الصفحتين.
+     * * بيتكتب مع كل حفظ لصفحة إيرادات ، ومع كل حساب للتدفقات (recalculateCashflowStatement): في 32 دراسة قديمة (ونسخها) كانت
+     * * نسخة الكاش NULL ، فالربح فيه الرسوم والكاش لأ. مثال: دراسة 111 ، 17,383,333.33 في الشهر ، الـ Balance Sheet كانت
+     * * مختلة بـ −17,383,333.33 في شهر 1 وبتكبر كل شهر بالرسوم بتاعته.
+     */
+    public function refreshTotalAdminFees(): void
+    {
+        $sumKeys = array_keys(array_slice($this->getStudyDates(), 0, $this->getViewStudyEndDateAsIndex() + 1));
+        $totalAdminFees = [];
+        $this->eclAndNewPortfolioFundingRates()->get()->each(function (EclAndNewPortfolioFundingRate $eclAndNewPortfolioFunding) use ($sumKeys, &$totalAdminFees) {
+            $totalAdminFees = HArr::sumAtDates([$totalAdminFees, (array) $eclAndNewPortfolioFunding->monthly_admin_fees_amounts], $sumKeys);
+        });
+        foreach (['cashflow_statement_reports', 'income_statement_reports'] as $table) {
+            DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table($table)->where('study_id', $this->id)->update(['total_admin_fees' => $totalAdminFees]);
+        }
     }
 	public function getCashAndBank():?CashAndBankOpeningBalance
 	{
@@ -4102,7 +4122,9 @@ class Study extends Model
             $tableDataFormatted[0]['sub_items'][$title]['data'] = $currentData;
             $tableDataFormatted[0]['sub_items'][$title]['year_total'] = HArr::sumPerYearIndex($currentData, $yearWithItsMonths);
         }
-        $odaWithdrawalAmounts = $cashflowStatementReport ? $cashflowStatementReport->oda_statements['oda_withdrawals'] : [];
+        // the ODA statement is written by recalculateCashflowStatement (the Income Statement page): before the first one it is
+        // null, and the page stopped with "Trying to access array offset on null" (studies 88, 91 and 131)
+        $odaWithdrawalAmounts = $cashflowStatementReport ? ($cashflowStatementReport->oda_statements['oda_withdrawals'] ?? []) : [];
 		
         $title = __('ODAs Withdrawal Amount');
         $tableDataFormatted[0]['sub_items'][$title]['options'] =array_merge([
@@ -4112,8 +4134,8 @@ class Study extends Model
         $tableDataFormatted[0]['sub_items'][$title]['year_total'] = HArr::sumPerYearIndex($odaWithdrawalAmounts, $yearWithItsMonths);
 
         
-        $interestCashSurplusAmounts =$incomeStatementReport? $incomeStatementReport->interest_cash_surplus : [];
-       
+        $interestCashSurplusAmounts =$incomeStatementReport? ($incomeStatementReport->interest_cash_surplus ?? []) : [];
+
         $title = __('Cash Surplus Interest');
         $tableDataFormatted[0]['sub_items'][$title]['options'] =array_merge([
             'title'=>$title
@@ -4471,7 +4493,7 @@ class Study extends Model
         }
         
         
-        $odaSettlementAmounts = $cashflowStatementReport ? $cashflowStatementReport->oda_statements['settlements'] : [];
+        $odaSettlementAmounts = $cashflowStatementReport ? ($cashflowStatementReport->oda_statements['settlements'] ?? []) : [];
         $title = __('ODAs Settlements');
         $tableDataFormatted[1]['sub_items'][$title]['options'] =array_merge([
             'title'=>$title
@@ -5205,7 +5227,8 @@ class Study extends Model
         
         
         $corporateTaxesTitle = __('Corporate Taxes');
-        $totalCorporateTaxes = $this->cashflowStatementReport ? $this->cashflowStatementReport->corporate_taxes_end_balances : [];
+        // written by the Income Statement page (recalculateCashflowStatement): null before it is first opened
+        $totalCorporateTaxes = $this->cashflowStatementReport ? ($this->cashflowStatementReport->corporate_taxes_end_balances ?? []) : [];
         // $totalCorporateTaxes =  $totalCorporateTaxes['monthly']['end_balance']??[] ;
         $tableDataFormatted[$currentTabIndex]['sub_items'][$corporateTaxesTitle]['options']['title'] = $corporateTaxesTitle ;
         $tableDataFormatted[$currentTabIndex]['sub_items'][$corporateTaxesTitle]['data'] = $totalCorporateTaxes ;

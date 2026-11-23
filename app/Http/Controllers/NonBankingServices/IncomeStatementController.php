@@ -292,6 +292,16 @@ class IncomeStatementController extends Controller
 		foreach($totalEndBalanceForPortfolioPerRevenueType as $revenueStreamType => $totalPortfolioEndBalance){
 			$study->recalculateMonthlyAndAccumulatedEcl($revenueStreamType,$totalPortfolioEndBalance);
 		}
+		// a stream with no loan left keeps its ECL row: it is calculated again on no portfolio, so its reserve leaves the
+		// balance sheet through the income statement. It kept its older figures (study 122: portfolio mortgage, a reserve of
+		// 9,609,523.81 for 12 months only, gone from the balance sheet in month 13 with no ECL release, out by it to the end).
+		// Leasing, ijara and microfinance are already calculated with every cash flow (calculateSecuritizationLoans); direct
+		// factoring's ECL is not on the loan schedules.
+		foreach ($study->eclAndNewPortfolioFundingRates()->pluck('revenue_stream_type') as $revenueStreamType) {
+			if ($revenueStreamType !== Study::DIRECT_FACTORING && ! isset($totalEndBalanceForPortfolioPerRevenueType[$revenueStreamType])) {
+				$study->recalculateMonthlyAndAccumulatedEcl($revenueStreamType, []);
+			}
+		}
 		
 		$interestCosts  = DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('direct_factoring_breakdowns')->where('study_id',$study->id)->pluck('bank_interest_expense')->toArray();
 		foreach($interestCosts as $interestCost){
