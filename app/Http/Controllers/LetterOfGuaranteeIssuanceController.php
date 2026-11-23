@@ -354,6 +354,14 @@ class LetterOfGuaranteeIssuanceController
          * * فلازم يكون كله في ترانزاكشن واحدة
          * * قبل كده لو أي حاجة ضربت في النص كان الخطاب القديم بيروح والجديد بيتعمل ناقص
          */
+        /**
+         * * الـ facility لازم تتفحص قبل المسح : storeWithinTransaction بيرجّع
+         * * رد عادي (مش exception) لما مايلاقيهاش ، فالـ transaction كانت
+         * * بتتحفظ والخطاب القديم بيتمسح نهائي من غير ما يتعمل غيره
+         */
+        if ($source == LetterOfGuaranteeIssuance::LG_FACILITY && is_null(LetterOfGuaranteeFacility::find($request->get('lg_facility_id')))) {
+            return response()->json(['status'=>false,'message'=>__('No Available Letter Of Guarantee Facility Found !')]);
+        }
         return OdooSync::transaction(function () use ($company, $request, $letterOfGuaranteeIssuance, $source) {
             $letterOfGuaranteeIssuance->deleteAllRelations();
             $letterOfGuaranteeIssuance->delete();
