@@ -339,7 +339,7 @@ use App\Models\MoneyReceived ;
 
                                             <td class="text-center">
                                                 <button class="btn btn-primary btn-active js-show-execution-percentage-modal">{{ __('Insert Execution Details') }}</button>
-                                                <x-modal.execution-percentage :popup-title="__('Execution Details')" :subModel="isset($salesOrder) ? $salesOrder : null " :subModel="isset($salesOrder) ? $salesOrder : null " :tableId="$tableId" :isRepeater="$isRepeater" :id="$repeaterId.'test-modal-id'"></x-modal.execution-percentage>
+                                                <x-modal.execution-percentage :popup-title="__('Execution Details')" :days-title="$type == 'Supplier' ? __('Payment Days') : __('Collection Days')" :subModel="isset($salesOrder) ? $salesOrder : null " :subModel="isset($salesOrder) ? $salesOrder : null " :tableId="$tableId" :isRepeater="$isRepeater" :id="$repeaterId.'test-modal-id'"></x-modal.execution-percentage>
                                             </td>
 											
 											

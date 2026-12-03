@@ -4,7 +4,8 @@
 'isRepeater',
 'subModel',
 'salesOrder'=> $subModel,
-'popupTitle'=>__('Customer Collection')
+'popupTitle'=>__('Customer Collection'),
+'daysTitle'=>__('Collection Days')
 ])
 
 <div class="modal fade modal-item-js" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
@@ -26,7 +27,7 @@
                                 <th class="text-center">{{ __('Start Date') }}</th>
                                 {{-- <th class="text-center">{{ __('Execution Months') }}</th> --}}
                                 <th class="text-center">{{ __('End Date') }}</th>
-                                <th class="text-center">{{ __('Collection Days') }}</th>
+                                <th class="text-center">{{ $daysTitle }}</th>
                             </tr>
                         </thead>
                         <tbody>

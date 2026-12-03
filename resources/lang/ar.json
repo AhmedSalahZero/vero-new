@@ -229,6 +229,8 @@
     "Contract Date": "تاريخ التعاقد",
     "Customer Purchase Order Number": "رقم أمر الشراء من العميل",
     "Purchase Order Number": "رقم أمر الشراء ",
+    "Collection Days": "أيام التحصيل",
+    "Payment Days": "أيام السداد",
     "Purchase Order Date": "تاريخ أمر الشراء",
     "Internal Sales Order Number": "رقم أمر المبيعات الداخلي",
     "Internal Sales Order Date": "تاريخ أمر المبيعات الداخلي",
