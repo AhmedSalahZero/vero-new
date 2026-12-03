@@ -71,8 +71,15 @@ class CollectionEffectivenessIndexController
 		]);
     }
 	public function result(Company $company , Request $request){
-		$modelType = $request->get('model_type');
+		// The route says which report this is, as in index(); the posted
+		// model_type is not trusted to name a model class.
+		$modelType = in_array('collection',$request->segments()) ? 'CustomerInvoice' : 'SupplierInvoice' ;
 		$fullClassName = ('\App\Models\\'.$modelType) ;
+		// The report is built per client: without any there is nothing to measure.
+		$clients = $request->get('clients');
+		if (! is_array($clients) || $clients === []) {
+			return redirect()->back()->with('fail', __('Please Select :attribute', ['attribute' => (new $fullClassName)->getClientNameText()]));
+		}
 		$companyId =$company->id ;
 		$reportType = $request->get('report_type','whole_interval');
 		$startDate = $request->get('start_date');

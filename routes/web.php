@@ -818,8 +818,8 @@ Route::middleware([])->group(function () {
                     
                     
                     
-                    Route::get('aging-analysis/{modelType}', 'AgingController@index')->name('view.aging.analysis');
-                    Route::post('aging-analysis/{modelType}', 'AgingController@result')->name('result.aging.analysis');
+                    Route::get('aging-analysis/{modelType}', 'AgingController@index')->whereIn('modelType', ['CustomerInvoice', 'SupplierInvoice'])->name('view.aging.analysis');
+                    Route::post('aging-analysis/{modelType}', 'AgingController@result')->whereIn('modelType', ['CustomerInvoice', 'SupplierInvoice'])->name('result.aging.analysis');
                     
                     
                     
@@ -1108,7 +1108,7 @@ Route::middleware([])->group(function () {
 
                     // Providers Two Dimensional Breakdown
                     Route::post('/ProvidersTwoDimensionalBreakdown', 'Analysis\SalesGathering\ProvidersTwodimensionalSalesBreakdownAgainstAnalysisReport@result')->name('ProvidersTwoDimensionalBreakdown.result');
-                    Route::get('/get-customers-from-currencies/{modelType}', 'AgingController@getCustomersFromBusinessUnitsAndCurrencies')->name('get.customers.or.suppliers.from.business.units.currencies');
+                    Route::get('/get-customers-from-currencies/{modelType}', 'AgingController@getCustomersFromBusinessUnitsAndCurrencies')->whereIn('modelType', ['CustomerInvoice', 'SupplierInvoice'])->name('get.customers.or.suppliers.from.business.units.currencies');
                     Route::get('/get-customers-for-settlement-of-opening-balance', 'MoneyReceivedController@getCustomersWithOpeningBalance')->name('get.customers.of.opening-balance');
                     Route::get('/get-suppliers-for-settlement-of-opening-balance', 'MoneyPaymentController@getSuppliersWithOpeningBalance')->name('get.suppliers.of.opening-balance');
                     //########### Sales Trend Analysis Links +   Average Prices +  Breakdown ############

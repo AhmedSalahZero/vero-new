@@ -12,9 +12,26 @@
 @php
     $dir = app()->getLocale() === 'ar' ? 'rtl' : 'ltr';
     $weekKeys = array_keys($weeks);
+    // The Excel names each period as the table on screen does (_table.blade.php):
+    // a week number alone repeats when the report runs into a new year.
+    $periodLabel = function (string $wk) use ($weeks, $dates, $reportInterval): string {
+        $range = $dates[$wk] ?? [];
+        if ($reportInterval === 'weekly') {
+            $label = 'Week '.($weeks[$wk] ?? $wk).' ['.(explode('-', $wk)[1] ?? '').']';
+
+            return isset($range['start_date'], $range['end_date'])
+                ? $label.' ('.$range['start_date'].' – '.$range['end_date'].')'
+                : $label;
+        }
+        if ($reportInterval === 'monthly') {
+            return isset($range['start_date']) ? \Carbon\Carbon::make($range['start_date'])->format('m-Y') : (string) ($weeks[$wk] ?? $wk);
+        }
+
+        return isset($range['start_date']) ? \Carbon\Carbon::make($range['start_date'])->format('d-m-Y') : $wk;
+    };
     $exportPayload = [
         'weekKeys' => $weekKeys,
-        'weekLabels' => $weeks,
+        'weekLabels' => collect($weekKeys)->mapWithKeys(fn ($wk) => [$wk => $periodLabel((string) $wk)])->all(),
         'banksSection' => $banksSection,
         'contractsSection' => $contractsSection,
         'companyUnallocatedCashOut' => $companyUnallocatedCashOut ?? [],
