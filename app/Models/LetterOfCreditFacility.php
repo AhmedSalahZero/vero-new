@@ -260,7 +260,16 @@ class LetterOfCreditFacility extends Model
 				? $contractEndDateAsCarbon->format('Y-m-d')
 				: Carbon::make($dateAsString)->endOfMonth()->format('Y-m-d');
 
-			if($baseQuery()->where('date',$currentEndOfMonthDate)->exists()){
+			/**
+			 * * صف واحد لكل شهر: الـ trigger بيحط فايدة الشهر كله على صف آخر الشهر ، فشهر فيه صفين
+			 * * بيتحسب مرتين. لو الشهر فيه صف في يوم تاني (زي آخر يوم في عقد اتمد) بيتنقل للتاريخ الجديد
+			 * * بدل ما يتعمل صف تاني (زي cashvero)
+			 */
+			$existing = $baseQuery()->whereBetween('date',[Carbon::make($currentEndOfMonthDate)->startOfMonth()->format('Y-m-d'),Carbon::make($currentEndOfMonthDate)->endOfMonth()->format('Y-m-d')])->orderBy('date')->orderBy('id')->first();
+			if($existing){
+				if(Carbon::make($existing->date)->format('Y-m-d') !== $currentEndOfMonthDate){
+					$existing->handleFullDateAfterDateEdit($currentEndOfMonthDate,$existing->debit,$existing->credit);
+				}
 				continue;
 			}
 
@@ -300,7 +309,7 @@ class LetterOfCreditFacility extends Model
 			->where('source',$source);
 
 		foreach([1,2] as $pass){
-			\App\Support\StatementCascade::touchRows($baseQuery(),'date asc , priority asc , id asc');
+			\App\Support\StatementCascade::touchRows($baseQuery(),\App\Support\BankStatements\OverdraftStatementCascade::ORDER);
 		}
 	}
 

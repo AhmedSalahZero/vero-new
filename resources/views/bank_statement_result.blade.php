@@ -422,10 +422,12 @@
 											
 											@if(isset($modelAsStdClass->interest_type) && ($modelAsStdClass->interest_type == 'end_of_month' || $modelAsStdClass->interest_type == 'end_of_month_final'))
 												
+												{{-- فايدة الاوفردرافت credit: صف لسه بصفر كان بيتفتح debit فالرقم بيقلل المديونية. صف اتحفظ debit قبل كده بيتفتح debit عشان تغيير التاريخ مايمسحش الرقم --}}
+												@php($interestIsCredit = $modelAsStdClass->credit > 0 || (! $isCurrentAccount && $modelAsStdClass->debit <= 0))
 												@include('modals.edit-end-of-month-interest',[
 													'currentStatementId'=>$modelAsStdClass->id,
-													'currentDebitOrCredit'=>$modelAsStdClass->credit > 0 ?$modelAsStdClass->credit : $modelAsStdClass->debit ,
-													'debitOrCreditText'=>$modelAsStdClass->credit > 0 ? 'credit' : 'debit' ,
+													'currentDebitOrCredit'=>$interestIsCredit ? $modelAsStdClass->credit : $modelAsStdClass->debit ,
+													'debitOrCreditText'=>$interestIsCredit ? 'credit' : 'debit' ,
 													'currentDate'=>$modelAsStdClass->date,
 													'interestType'=>$modelAsStdClass->interest_type
 													

@@ -481,6 +481,18 @@ class BankStatementController
 			return redirect()->back()->with('fail', __('No Data Found'));
 		}
 		/**
+		 * * صف فايدة آخر الشهر هو فايدة شهره: التريجر بيجمع فايدة الشهر كله عليه ، و
+		 * * المولّد بيعمل صف واحد لكل شهر بتاريخ آخر الشهر. لو اتنقل لشهر تاني ، شهره
+		 * * بيفضل من غير فايدة والشهر التاني بيتحسب مرتين ، وأول حفظ للتسهيل بيعمل
+		 * * صف جديد مكانه. عشان كده تاريخه يتغير جوه شهره بس. ده للخمس أنواع overdraft بس:
+		 * * الحساب الجاري ممكن ينتقل لشهر تاني (شركة 92 بتسجل الفايدة بتاريخ البنك ، أول الشهر اللي بعده)
+		 */
+		if (in_array($bankStatementRecord->getTable(), \App\Support\BankStatements\OverdraftStatementCascade::TABLES, true)
+			&& in_array($bankStatementRecord->interest_type ?? null, ['end_of_month', 'end_of_month_final'], true)
+			&& Carbon::make($bankStatementRecord->date)->format('Y-m') !== Carbon::make($date)->format('Y-m')) {
+			return redirect()->back()->with('fail', __('The interest date must stay within :month.', ['month' => Carbon::make($bankStatementRecord->date)->format('m-Y')]));
+		}
+		/**
 		 * * كشف الحساب الجاري هو الوحيد اللي عنده financial_institution_account_id ،
 		 * * أما كشوف الأوفردرافت فمالهاش العمود ده ولا ليها حساب في
 		 * * financial_institution_accounts أصلاً — فمفيش حساب نبني عليه قيد أودو.

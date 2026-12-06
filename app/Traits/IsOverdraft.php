@@ -208,7 +208,16 @@ trait IsOverdraft
 		$countDates = count($dates);
 		$interestText = 'interest';
 		$interestTypeText = 'end_of_month';
-		$fullBankStatement::where('company_id',$companyId)->where('type',$interestText)->where($foreignKeyColumnName,$this->id)->where('interest_type',$interestTypeText)->where('date','>',$contractEndDate)->delete();
+		/**
+		 * * لو العقد اتقصّر ، صفوف آخر الشهر اللي بقت بعد النهاية تتشال. المسح بالـ query مابيشغلش الـ observers ،
+		 * * فالحركات اللي بعدها كانت بتفضل شايلة فايدتهم في رصيدها. عشان كده الأرصدة تتحسب تاني من أول صف اتشال
+		 */
+		$afterEndRows = fn() => $fullBankStatement::where('company_id',$companyId)->where('type',$interestText)->where($foreignKeyColumnName,$this->id)->where('interest_type',$interestTypeText)->where('date','>',$contractEndDate);
+		$firstRemovedDate = $afterEndRows()->min('date');
+		if($firstRemovedDate){
+			$afterEndRows()->delete();
+			\App\Support\BankStatements\OverdraftStatementCascade::fromDate((new $fullBankStatement)->getTable(), $foreignKeyColumnName, (int) $this->id, (string) $firstRemovedDate);
+		}
 		foreach($dates as $index => $dateAsString){
 			/**
 			 * * لو التعاقد بادئ في اخر يوم في الشهر فمفيش ايام فايدة تتحسب في الشهر ده
@@ -218,7 +227,18 @@ trait IsOverdraft
 			}
 			$isLastLoop = $index == $countDates -1;
 			$currentEndOfMonthDate = $isLastLoop ? $contractEndDateAsCarbon->format('Y-m-d') : Carbon::make($dateAsString)->endOfMonth()->format('Y-m-d');
-			$isExist = $fullBankStatement::where('company_id',$companyId)->where($foreignKeyColumnName,$this->id)->where('type',$interestText)->where('interest_type',$interestTypeText)->where('date',$currentEndOfMonthDate)->first();
+			/**
+			 * * الشهر بياخد صف واحد بس: الـ trigger بيحط فايدة الشهر كله على صف آخر الشهر ، فصف تاني بيحسب الشهر مرتين.
+			 * * عشان كده بندور في الشهر كله (الصف ممكن يكون اتنقل جوه شهره) وعلى النوعين (الصف ممكن يكون اتكتب بالقلم)
+			 */
+			$isExist = $fullBankStatement::where('company_id',$companyId)->where($foreignKeyColumnName,$this->id)->where('type',$interestText)->whereIn('interest_type',[$interestTypeText,'end_of_month_final'])->whereBetween('date',[Carbon::make($currentEndOfMonthDate)->startOfMonth()->format('Y-m-d'),Carbon::make($currentEndOfMonthDate)->endOfMonth()->format('Y-m-d')])->orderBy('date')->orderBy('id')->first();
+			/**
+			 * * صف متولد في يوم تاني من الشهر (زي آخر يوم في عقد اتمد) بيتنقل لتاريخه الجديد مع الأرصدة اللي بعده.
+			 * * الصف اللي اتكتب بالقلم (end_of_month_final) مابيتنقلش. نفس قاعدة cashvero (ContractMonthEndInterestRows)
+			 */
+			if($isExist && $isExist->interest_type == $interestTypeText && Carbon::make($isExist->date)->format('Y-m-d') != $currentEndOfMonthDate){
+				$isExist->handleFullDateAfterDateEdit($currentEndOfMonthDate,$isExist->debit,$isExist->credit);
+			}
 			if(!$isExist){
 				$fullBankStatement::create([
 					'company_id'=>$companyId,
