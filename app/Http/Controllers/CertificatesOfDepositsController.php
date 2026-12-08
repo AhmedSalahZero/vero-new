@@ -13,6 +13,7 @@ use App\Services\Api\OdooService;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
 class CertificatesOfDepositsController
@@ -226,7 +227,7 @@ class CertificatesOfDepositsController
 			$data['journal_id'] =$odooService->getJournalIdFromChartOfAccountId($chartOfAccountId) ;
 		}
 		$certificatesOfDeposit->update($data);
-		$certificatesOfDeposit->deletePeriodInterestAmounts();
+		$certificatesOfDeposit->deletePeriodicInterestRows();
 	    $certificatesOfDeposit->handleDeductedForBankStatement($financialInstitution->id,$data['start_date'],number_unformat($request->get('amount')),$company->id,$deductedFromAccountId,$request->get('account_number'));
 		$certificatesOfDeposit->handleTdOrCdStoreDepositForOdoo(false);
 		$type = $request->get('type',CertificatesOfDeposit::RUNNING);
@@ -237,7 +238,7 @@ class CertificatesOfDepositsController
 	{
 		$certificatesOfDeposit->deletePeriodInterestAmounts();
 		$certificatesOfDeposit->deleteOdooRelations(false);
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($certificatesOfDeposit->currentAccountBankStatements);
+		$certificatesOfDeposit->deleteStatementRowsOfEveryAccount();
 		$certificatesOfDeposit->delete();
 		return redirect()->back()->with('success',__('Item Has Been Delete Successfully'));
 	}
@@ -254,6 +255,9 @@ class CertificatesOfDepositsController
 		 * * الحساب — دي كانت بتخلي الكشف يبدأ برصيد مش الافتتاحي
 		 */
 		if ($error = $certificatesOfDeposit->getDateBeforeAccountOpeningError($periodInterestDate)) {
+			return redirect()->back()->with('fail', $error);
+		}
+		if ($periodInterestAmount > 0 && $error = $certificatesOfDeposit->periodInterestError($periodInterestDate)) {
 			return redirect()->back()->with('fail', $error);
 		}
 		$certificatesOfDeposit->applyPeriodicInterestInStatement($financialInstitution,$periodInterestAmount,$periodInterestDate);
@@ -302,21 +306,32 @@ class CertificatesOfDepositsController
 		if(!$certificatesOfDeposit->isEligibleSettlementAccount($settlementAccountId,$financialInstitution->accounts)){
 			return redirect()->back()->with('fail',__('Please Select A Valid Settlement Account'));
 		}
-		$certificateType = CertificatesOfDeposit::MATURED ;
-		$certificatesOfDeposit->update([
-			'settlement_account_id'=>$settlementAccountId,
-			'deposit_date'=>$actualDepositDate,
-			'actual_interest_amount'=>$actualInterestAmount,
-			'status'=>$certificateType
-		]);
-		$certificatesOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$actualDepositDate);
-		$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
-		if($actualInterestAmount > 0){
-			$currentAccount = $certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$actualInterestAmount,null,null,1,null,null,false,true);
-			$certificatesOfDeposit->storePeriodInterestOdooRelations($currentAccount,$actualDepositDate,$actualInterestAmount);
-			// ddd
+		if($error = $certificatesOfDeposit->maturityOrBreakError($actualDepositDate,$actualInterestAmount,$settlementAccountId)){
+			return redirect()->back()->with('fail',$error);
 		}
-		$certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$certificatesOfDeposit->getAmount());
+		$certificateType = CertificatesOfDeposit::MATURED ;
+		/**
+		 * * الحالة والصفوف الأول وقيود أودو آخر خطوة ، جوه transaction واحدة : لو
+		 * * أودو وقع الشهادة بترجع running من غير صفوف ، فإعادة المحاولة بتكمّل
+		 */
+		DB::transaction(function () use ($financialInstitution, $certificatesOfDeposit, $settlementAccountId, $actualDepositDate, $actualInterestAmount, $certificateType) {
+			$certificatesOfDeposit->update([
+				'settlement_account_id'=>$settlementAccountId,
+				'deposit_date'=>$actualDepositDate,
+				'actual_interest_amount'=>$actualInterestAmount,
+				'status'=>$certificateType
+			]);
+			$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
+			$currentAccount = null ;
+			if($actualInterestAmount > 0){
+				$currentAccount = $certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$actualInterestAmount,null,null,1,null,null,false,true);
+			}
+			$certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$certificatesOfDeposit->getAmount());
+			$certificatesOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$actualDepositDate);
+			if($currentAccount){
+				$certificatesOfDeposit->storePeriodInterestOdooRelations($currentAccount,$actualDepositDate,$actualInterestAmount);
+			}
+		});
 		return redirect()->route('view.certificates.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$certificateType])->with('success',__('Certificate Has Been Marked As Matured'));
 	}
 	
@@ -333,28 +348,26 @@ class CertificatesOfDepositsController
 		/**
 		 * * الشهادة اللي مانزلش عليها فايدة مالهاش
 		 * * break interest statement
-		 * * ، وreverseOdooDeposit بتاخد الاستيتمنت مش nullable — فا من غير
-		 * * الشرط ده عكس الاستحقاق كان بيرمي TypeError. نفس الحماية اللي في
-		 * * TimeOfDepositsController::reverseDeposit()
+		 * * ، وreverseOdooDeposit بتقبل null وبتفك قيد الأصل لوحده
 		 */
-		if($breakInterestStatement){
+		/**
+		 * * فك قيود أودو آخر خطوة جوه نفس الـ transaction : لو أودو وقع الصفوف
+		 * * والحالة بيرجعوا زي ما كانوا
+		 */
+		DB::transaction(function () use ($certificatesOfDeposit, $breakInterestStatement) {
+			$certificatesOfDeposit->update([
+				'settlement_account_id'=>null,
+				'deposit_date'=>null,
+				'actual_interest_amount'=>null,
+				'status'=>CertificatesOfDeposit::RUNNING
+			]);
+			/**
+			 * * الفوايد الدورية و التجديد و الخصم الأصلي بيفضلوا — يتحذف بس
+			 * * اللي عملية الاستحقاق/الكسر عملته
+			 */
+			CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($certificatesOfDeposit->statementRowsFromMaturityOrBreak());
 			$certificatesOfDeposit->reverseOdooDeposit($breakInterestStatement);
-		}
-		$certificatesOfDeposit->update([
-			'settlement_account_id'=>null,
-			'deposit_date'=>null,
-			'actual_interest_amount'=>null,
-			'status'=>CertificatesOfDeposit::RUNNING
-		]);
-		/**
-		 * * هنشيل قيم ال
-		 * * current account bank statement
-		 */
-		/**
-		 * * الفوايد الدورية و التجديد و الخصم الأصلي بيفضلوا — يتحذف بس
-		 * * اللي عملية الاستحقاق/الكسر عملته
-		 */
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($certificatesOfDeposit->statementRowsFromMaturityOrBreak());
+		});
 		return redirect()->route('view.certificates.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$certificateType])->with('success',__('Certificate Has Been Marked As Matured'));
 	}
 	
@@ -390,35 +403,51 @@ class CertificatesOfDepositsController
 		if(!$certificatesOfDeposit->isEligibleSettlementAccount($settlementAccountId,$financialInstitution->accounts)){
 			return redirect()->back()->with('fail',__('Please Select A Valid Settlement Account'));
 		}
+		if($error = $certificatesOfDeposit->maturityOrBreakError($breakDate,(float) number_unformat($breakInterestAmount),$settlementAccountId)){
+			return redirect()->back()->with('fail',$error);
+		}
 		$certificateType = CertificatesOfDeposit::BROKEN ;
-		$certificatesOfDeposit->update([
-			'settlement_account_id'=>$settlementAccountId,
-			'break_date'=>$breakDate,
-			'break_interest_amount'=>$breakInterestAmount,
-			'status'=>$certificateType,
-			'break_charge_amount'=>$breakChargeAmount
-		]);
+		/**
+		 * * الحالة والصفوف الأول وقيود أودو آخر خطوة ، جوه transaction واحدة : لو
+		 * * أودو وقع الشهادة بترجع running من غير صفوف ، فإعادة المحاولة بتكمّل
+		 */
+		DB::transaction(function () use ($company, $financialInstitution, $certificatesOfDeposit, $settlementAccountId, $breakDate, $breakInterestAmount, $breakChargeAmount, $amount, $certificateType) {
+			$certificatesOfDeposit->update([
+				'settlement_account_id'=>$settlementAccountId,
+				'break_date'=>$breakDate,
+				'break_interest_amount'=>$breakInterestAmount,
+				'status'=>$certificateType,
+				'break_charge_amount'=>$breakChargeAmount
+			]);
+			$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
+			/**
+			 * * اول حاجه هنضيف دبت بقيمة الشهادة 
+			 */
+			if($amount > 0){
+				$certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$amount);
+			}
+			/**
+			 * * تاني حاجه هنضيف دبت بقيمة الفايدة
+			 */
+			$currentAccount = null ;
+			if($breakInterestAmount > 0){
+				/**
+				 * * بتتعلم فايدة كسر وبيتعملها قيد أودو زي الوديعة بالظبط. قبل كده
+				 * * كانت بتنزل في الكشف من غير قيد ، والعكس مكانش بيلاقيها
+				 */
+				$currentAccount = $certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakInterestAmount,null,null,1,null,null,false,true);
+			}
+			/**
+			 * * واخيرا هنضيف كريدت بقيمة الرسوم الادارية
+			 */
+			if($breakChargeAmount){
+				$certificatesOfDeposit->handleCreditStatement($company->id,$financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakChargeAmount);
+			}
 			$certificatesOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$breakDate);
-		// $certificatesOfDeposit->storeOdooBreak(false);
-		$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
-		/**
-		 * * اول حاجه هنضيف دبت بقيمة الشهادة 
-		 */
-		if($amount > 0){
-			$certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$amount);
-		}
-		/**
-		 * * تاني حاجه هنضيف دبت بقيمة الفايدة
-		 */
-		if($breakInterestAmount > 0){
-			$certificatesOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakInterestAmount);
-		}
-		/**
-		 * * واخيرا هنضيف كريدت بقيمة الرسوم الادارية
-		 */
-		if($breakChargeAmount){
-			$certificatesOfDeposit->handleCreditStatement($company->id,$financialInstitution->id , $accountType , $certificatesOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakChargeAmount);
-		}
+			if($currentAccount){
+				$certificatesOfDeposit->storePeriodInterestOdooRelations($currentAccount,$breakDate,$breakInterestAmount);
+			}
+		});
 		
 		return redirect()->route('view.certificates.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$certificateType])->with('success',__('Certificate Has Been Marked As Broken'));
 	}
@@ -431,26 +460,31 @@ class CertificatesOfDepositsController
 	public function reverseBroken(Company $company,Request $request,FinancialInstitution $financialInstitution,CertificatesOfDeposit $certificatesOfDeposit)
 	{
 		$certificateType = CertificatesOfDeposit::RUNNING ;
-		$certificatesOfDeposit->update([
-			'settlement_account_id'=>null,
-			'break_date'=>null,
-			'break_interest_amount'=>null,
-	//		'status'=>$certificateType,
-			'break_charge_amount'=>null,
-			'status'=>CertificatesOfDeposit::RUNNING
-		]);
 		/**
-		 * * هنشيل قيم ال
-		 * * current account bank statement
+		 * * فايدة الكسر بقى ليها قيد أودو ، فالعكس بيفكه هو وقيد أصل الشهادة
+		 * * زي TimeOfDepositsController::reverseBroken()
 		 */
-		
+		$breakInterestStatement = $certificatesOfDeposit->currentAccountBankStatements->where('is_break_interest',1)->first();
 		/**
-		 * * كان بيحذف كل صفوف الشهادة من غير أي فلتر — حتى الخصم الأصلي .
-		 * * الفلوس لسه في الشهادة (رجعت running) فالخصم لازم يفضل ، و الفوايد
-		 * * الدورية و التجديد أحداث مستقلة مالهاش علاقة بالكسر
+		 * * فك قيود أودو آخر خطوة جوه نفس الـ transaction : لو أودو وقع الصفوف
+		 * * والحالة بيرجعوا زي ما كانوا ، وإعادة المحاولة بتكمّل
 		 */
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($certificatesOfDeposit->statementRowsFromMaturityOrBreak());
-		 
+		DB::transaction(function () use ($certificatesOfDeposit, $breakInterestStatement) {
+			$certificatesOfDeposit->update([
+				'settlement_account_id'=>null,
+				'break_date'=>null,
+				'break_interest_amount'=>null,
+				'break_charge_amount'=>null,
+				'status'=>CertificatesOfDeposit::RUNNING
+			]);
+			/**
+			 * * كان بيحذف كل صفوف الشهادة من غير أي فلتر — حتى الخصم الأصلي .
+			 * * الفلوس لسه في الشهادة (رجعت running) فالخصم لازم يفضل ، و الفوايد
+			 * * الدورية و التجديد أحداث مستقلة مالهاش علاقة بالكسر
+			 */
+			CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($certificatesOfDeposit->statementRowsFromMaturityOrBreak());
+			$certificatesOfDeposit->reverseOdooDeposit($breakInterestStatement);
+		});
 		 
 		return redirect()->route('view.certificates.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$certificateType])->with('success',__('Certificate Has Been Marked As Matured'));
 	}

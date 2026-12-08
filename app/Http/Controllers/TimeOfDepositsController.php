@@ -13,6 +13,7 @@ use App\Services\Api\OdooService;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Collection;
 
 class TimeOfDepositsController
@@ -232,7 +233,7 @@ class TimeOfDepositsController
 			$data['journal_id'] =$odooService->getJournalIdFromChartOfAccountId($chartOfAccountId) ;
 		}
 		$timeOfDeposit->update($data);
-		$timeOfDeposit->deletePeriodInterestAmounts();
+		$timeOfDeposit->deletePeriodicInterestRows();
 		$timeOfDeposit->handleDeductedForBankStatement($financialInstitution->id,$data['start_date'],number_unformat($request->get('amount')),$company->id,$deductedFromAccountId,$request->get('account_number'));
 		$timeOfDeposit->handleTdOrCdStoreDepositForOdoo(false);
 		$type = $request->get('type',TimeOfDeposit::RUNNING);
@@ -242,8 +243,9 @@ class TimeOfDepositsController
 	public function destroy(Company $company , FinancialInstitution $financialInstitution , TimeOFDeposit $timeOfDeposit)
 	{
 		$timeOfDeposit->deletePeriodInterestAmounts();
+		$timeOfDeposit->deleteRenewalRows();
 		$timeOfDeposit->deleteOdooRelations(false);
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($timeOfDeposit->currentAccountBankStatements);
+		$timeOfDeposit->deleteStatementRowsOfEveryAccount();
 		$timeOfDeposit->delete();
 		return redirect()->back()->with('success',__('Item Has Been Delete Successfully'));
 	}
@@ -259,6 +261,9 @@ class TimeOfDepositsController
 		 * * الحساب — دي كانت بتخلي الكشف يبدأ برصيد مش الافتتاحي
 		 */
 		if ($error = $timeOfDeposit->getDateBeforeAccountOpeningError($periodInterestDate)) {
+			return redirect()->back()->with('fail', $error);
+		}
+		if ($periodInterestAmount > 0 && $error = $timeOfDeposit->periodInterestError($periodInterestDate)) {
 			return redirect()->back()->with('fail', $error);
 		}
 		$timeOfDeposit->applyPeriodicInterestInStatement($financialInstitution,$periodInterestAmount,$periodInterestDate);
@@ -295,7 +300,6 @@ class TimeOfDepositsController
 		if ($error = $timeOfDeposit->getDateBeforeAccountOpeningError($actualDepositDate)) {
 			return redirect()->back()->with('fail', $error);
 		}
-
 		$actualInterestAmount  = number_unformat($request->get('actual_interest_amount')) ;
 		/**
 		 * * حساب التسوية اللي اصل الوديعة هيترد عليه — اليوزر بيختاره من البوب اب
@@ -308,23 +312,35 @@ class TimeOfDepositsController
 		if(!$timeOfDeposit->isEligibleSettlementAccount($settlementAccountId,$financialInstitution->accounts)){
 			return redirect()->back()->with('fail',__('Please Select A Valid Settlement Account'));
 		}
-		$type = TimeOfDeposit::MATURED ;
-		$timeOfDeposit->update([
-			'settlement_account_id'=>$settlementAccountId,
-			'deposit_date'=>$actualDepositDate,
-			'actual_interest_amount'=>$actualInterestAmount,
-			'status'=>$type
-		]);
-		
-		$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
-		if($actualInterestAmount > 0){
-			$currentAccount = $timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$actualInterestAmount,null,null,1,null,null,false,true);
-			$timeOfDeposit->storePeriodInterestOdooRelations($currentAccount,$actualDepositDate,$actualInterestAmount);
+		if($error = $timeOfDeposit->maturityOrBreakError($actualDepositDate,$actualInterestAmount,$settlementAccountId)){
+			return redirect()->back()->with('fail',$error);
 		}
-		$commentEn = __('TD Amount',[],'en');
-		$commentAr = __('TD Amount',[],'ar');
-		$timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$timeOfDeposit->getAmount(),null,null,1,$commentEn,$commentAr);
-		$timeOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$actualDepositDate);
+		$type = TimeOfDeposit::MATURED ;
+		/**
+		 * * الحالة والصفوف الأول وقيود أودو آخر خطوة ، جوه transaction واحدة : لو
+		 * * أودو وقع الوديعة بترجع running من غير صفوف ، فإعادة المحاولة بتكمّل
+		 */
+		DB::transaction(function () use ($financialInstitution, $timeOfDeposit, $settlementAccountId, $actualDepositDate, $actualInterestAmount, $type) {
+			$timeOfDeposit->update([
+				'settlement_account_id'=>$settlementAccountId,
+				'deposit_date'=>$actualDepositDate,
+				'actual_interest_amount'=>$actualInterestAmount,
+				'status'=>$type
+			]);
+			
+			$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
+			$currentAccount = null ;
+			if($actualInterestAmount > 0){
+				$currentAccount = $timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$actualInterestAmount,null,null,1,null,null,false,true);
+			}
+			$commentEn = __('TD Amount',[],'en');
+			$commentAr = __('TD Amount',[],'ar');
+			$timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $actualDepositDate,$timeOfDeposit->getAmount(),null,null,1,$commentEn,$commentAr);
+			if($currentAccount){
+				$timeOfDeposit->storePeriodInterestOdooRelations($currentAccount,$actualDepositDate,$actualInterestAmount);
+			}
+			$timeOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$actualDepositDate);
+		});
 		return redirect()->route('view.time.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$type])->with('success',__('Time Of Deposit Has Been Marked As Matured'));
 	}
 	
@@ -346,18 +362,22 @@ class TimeOfDepositsController
 		 * * الفوايد الدورية و التجديد و الخصم الأصلي بيفضلوا — يتحذف بس
 		 * * اللي عملية الاستحقاق/الكسر عملته
 		 */
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($timeOfDeposit->statementRowsFromMaturityOrBreak());
-		if($breakInterestStatement){
-			$timeOfDeposit->reverseOdooDeposit($breakInterestStatement);
-		}
 		$type = TimeOfDeposit::RUNNING ;
-		$timeOfDeposit->update([
-			'settlement_account_id'=>null,
-			'deposit_date'=>null,
-			'actual_interest_amount'=>null,
-			'status'=>TimeOfDeposit::RUNNING,
-			'inbound_break_odoo_reference'=>null
-		]);
+		/**
+		 * * فك قيود أودو آخر خطوة جوه نفس الـ transaction : لو أودو وقع الصفوف
+		 * * والحالة بيرجعوا زي ما كانوا ، وإعادة المحاولة بتكمّل
+		 */
+		DB::transaction(function () use ($timeOfDeposit, $breakInterestStatement) {
+			CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($timeOfDeposit->statementRowsFromMaturityOrBreak());
+			$timeOfDeposit->update([
+				'settlement_account_id'=>null,
+				'deposit_date'=>null,
+				'actual_interest_amount'=>null,
+				'status'=>TimeOfDeposit::RUNNING,
+				'inbound_break_odoo_reference'=>null
+			]);
+			$timeOfDeposit->reverseOdooDeposit($breakInterestStatement);
+		});
 		
 		
 		
@@ -374,7 +394,6 @@ class TimeOfDepositsController
 	 */
 	public function applyBreak(Company $company,Request $request,FinancialInstitution $financialInstitution,TimeOfDeposit $timeOfDeposit)
 	{
-
 		$breakDate = Carbon::make($request->get('break_date')) ;
 		if(!$breakDate){
 			return redirect()->back()->with('fail',__('Break Date Is Required'));
@@ -401,46 +420,54 @@ class TimeOfDepositsController
 		if(!$timeOfDeposit->isEligibleSettlementAccount($settlementAccountId,$financialInstitution->accounts)){
 			return redirect()->back()->with('fail',__('Please Select A Valid Settlement Account'));
 		}
+		if($error = $timeOfDeposit->maturityOrBreakError($breakDate,(float) number_unformat($breakInterestAmount),$settlementAccountId)){
+			return redirect()->back()->with('fail',$error);
+		}
 		$type = TimeOfDeposit::BROKEN ;
-		$timeOfDeposit->update([
-			'settlement_account_id'=>$settlementAccountId,
-			'break_date'=>$breakDate,
-			'break_interest_amount'=>$breakInterestAmount,
-			'status'=>$type,
-			'break_charge_amount'=>$breakChargeAmount
-		]);
-		$timeOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$breakDate);
-		
-		$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
 		/**
-		 * * اول حاجه هنضيف دبت بقيمة الشهادة 
+		 * * الحالة والصفوف الأول وقيود أودو آخر خطوة ، جوه transaction واحدة : لو
+		 * * أودو وقع الوديعة بترجع running من غير صفوف ، فإعادة المحاولة بتكمّل
 		 */
-		
-		
-		if($amount > 0){
+		DB::transaction(function () use ($company, $financialInstitution, $timeOfDeposit, $settlementAccountId, $breakDate, $breakInterestAmount, $breakChargeAmount, $amount, $type) {
+			$timeOfDeposit->update([
+				'settlement_account_id'=>$settlementAccountId,
+				'break_date'=>$breakDate,
+				'break_interest_amount'=>$breakInterestAmount,
+				'status'=>$type,
+				'break_charge_amount'=>$breakChargeAmount
+			]);
 			
-			$commentEn = __('TD Amount',[],'en');
-			$commentAr = __('TD Amount',[],'ar');
-			$timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$amount,null,null,1,$commentEn , $commentAr);
-		}
-		/**
-		 * * تاني حاجه هنضيف دبت بقيمة الفايدة
-		 */
-		if($breakInterestAmount > 0){
-			$commentEn = __('TD Interest Amount',[],'en');
-			$commentAr = __('TD Interest Amount',[],'ar');
-			$currentAccount = $timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakInterestAmount,null,null,1,$commentEn,$commentAr,false,true);
-			$timeOfDeposit->storePeriodInterestOdooRelations($currentAccount,$breakDate,$breakInterestAmount);
-				
-		}
-		/**
-		 * * واخيرا هنضيف كريدت بقيمة الرسوم الادارية ( رسوم كسر الوديعة)
-		 */
-		if($breakChargeAmount){
-			$commentEn = __('TD Break Fees Amount',[],'en');
-			$commentAr = __('TD Break Fees Amount',[],'ar');
-			$timeOfDeposit->handleCreditStatement($company->id,$financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakChargeAmount,null,null,$commentEn,$commentAr);
-		}
+			$accountType = AccountType::where('slug',AccountType::CURRENT_ACCOUNT)->first() ;
+			/**
+			 * * اول حاجه هنضيف دبت بقيمة الشهادة 
+			 */
+			if($amount > 0){
+				$commentEn = __('TD Amount',[],'en');
+				$commentAr = __('TD Amount',[],'ar');
+				$timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$amount,null,null,1,$commentEn , $commentAr);
+			}
+			/**
+			 * * تاني حاجه هنضيف دبت بقيمة الفايدة
+			 */
+			$currentAccount = null ;
+			if($breakInterestAmount > 0){
+				$commentEn = __('TD Interest Amount',[],'en');
+				$commentAr = __('TD Interest Amount',[],'ar');
+				$currentAccount = $timeOfDeposit->handleDebitStatement($financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakInterestAmount,null,null,1,$commentEn,$commentAr,false,true);
+			}
+			/**
+			 * * واخيرا هنضيف كريدت بقيمة الرسوم الادارية ( رسوم كسر الوديعة)
+			 */
+			if($breakChargeAmount){
+				$commentEn = __('TD Break Fees Amount',[],'en');
+				$commentAr = __('TD Break Fees Amount',[],'ar');
+				$timeOfDeposit->handleCreditStatement($company->id,$financialInstitution->id , $accountType , $timeOfDeposit->getMaturityAmountAddedToAccountNumber() , null , $breakDate,$breakChargeAmount,null,null,$commentEn,$commentAr);
+			}
+			$timeOfDeposit->handleTdOrCdStoreDepositForOdoo(true,$breakDate);
+			if($currentAccount){
+				$timeOfDeposit->storePeriodInterestOdooRelations($currentAccount,$breakDate,$breakInterestAmount);
+			}
+		});
 		
 		return redirect()->route('view.time.of.deposit',['company'=>$company->id,'financialInstitution'=>$financialInstitution->id ,'active'=>$type])->with('success',__('Time Of Deposit Has Been Marked As Broken'));
 	}
@@ -460,20 +487,22 @@ class TimeOfDepositsController
 		 * * الفوايد الدورية و التجديد و الخصم الأصلي بيفضلوا — يتحذف بس
 		 * * اللي عملية الاستحقاق/الكسر عملته
 		 */
-		CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($timeOfDeposit->statementRowsFromMaturityOrBreak());
-		if($breakInterestStatement){
+		/**
+		 * * فك قيود أودو آخر خطوة جوه نفس الـ transaction : لو أودو وقع الصفوف
+		 * * والحالة بيرجعوا زي ما كانوا ، وإعادة المحاولة بتكمّل
+		 */
+		DB::transaction(function () use ($timeOfDeposit, $breakInterestStatement, $type) {
+			CurrentAccountBankStatement::deleteButTriggerChangeOnLastElement($timeOfDeposit->statementRowsFromMaturityOrBreak());
+			$timeOfDeposit->update([
+				'settlement_account_id'=>null,
+				'break_date'=>null,
+				'break_interest_amount'=>null,
+				'status'=>$type,
+				'break_charge_amount'=>null,
+				'inbound_break_odoo_reference'=>null
+			]);
 			$timeOfDeposit->reverseOdooDeposit($breakInterestStatement);
-		}
-		
-		
-		$timeOfDeposit->update([
-			'settlement_account_id'=>null,
-			'break_date'=>null,
-			'break_interest_amount'=>null,
-			'status'=>$type,
-			'break_charge_amount'=>null,
-			'inbound_break_odoo_reference'=>null
-		]);
+		});
 		/**
 		 * * هنشيل قيم ال
 		 * * current account bank statement

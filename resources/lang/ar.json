@@ -1444,5 +1444,17 @@
     "Your account is not linked to Odoo, so this change can not be made. Please ask your admin to add your Odoo credentials": "حسابك غير مربوط بأودو، ولا يمكن تنفيذ هذا التعديل. اطلب من مسؤول النظام إضافة بيانات أودو لحسابك",
     "Odoo did not accept the commission change, so the amount and date were not changed. Please try again": "أودو لم يقبل تعديل العمولة، فلم يتم تغيير المبلغ والتاريخ. حاول مرة أخرى",
     "This commission is being changed right now. Please try again in a moment": "هذه العمولة يتم تعديلها الآن. حاول مرة أخرى بعد لحظات",
-    "The interest date must stay within :month.": "يجب أن يكون تاريخ الفائدة داخل شهر :month."
+    "The interest date must stay within :month.": "يجب أن يكون تاريخ الفائدة داخل شهر :month.",
+    "Bank :bank is not linked to an interest revenue account. Link it in the Interest Revenues Accounts section of the Other Odoo Integration Settings page, then try again.": "البنك :bank غير مربوط بحساب إيراد فوائد. اربطه من قسم Interest Revenues Accounts في صفحة Other Odoo Integration Settings، ثم حاول مرة أخرى.",
+    "Account :account at :bank is not linked to Odoo. Add its Odoo Code from the account edit page, then try again.": "الحساب :account في :bank غير مربوط بأودو. أضف له Odoo Code من صفحة تعديل الحساب، ثم حاول مرة أخرى.",
+    "Time deposit :number is not linked to Odoo. Add its Odoo Code from the deposit edit page, then try again.": "الوديعة :number غير مربوطة بأودو. أضف لها Odoo Code من صفحة تعديل الوديعة، ثم حاول مرة أخرى.",
+    "Certificate of deposit :number is not linked to Odoo. Add its Odoo Code from the certificate edit page, then try again.": "الشهادة :number غير مربوطة بأودو. أضف لها Odoo Code من صفحة تعديل الشهادة، ثم حاول مرة أخرى.",
+    "Currency :currency is not linked to Odoo. Please contact support.": "العملة :currency غير مربوطة بأودو. تواصل مع الدعم الفني.",
+    "Interest dated :date is already entered. To enter it again, delete it first from View Periodic Interests.": "توجد فائدة مسجلة بتاريخ :date بالفعل. لإدخالها من جديد احذفها أولا من View Periodic Interests.",
+    "This time deposit is no longer running.": "هذه الوديعة لم تعد سارية.",
+    "This certificate of deposit is no longer running.": "هذه الشهادة لم تعد سارية.",
+    "This deposit was already renewed from :date.": "تم تجديد هذه الوديعة من تاريخ :date من قبل.",
+    "Choose a bank for every interest revenue account.": "اختر البنك لكل حساب إيراد فوائد.",
+    "Account :account at :bank has no Odoo journal. In Odoo, make its Odoo Code the default account of a bank journal, then save the account again from the account edit page.": "الحساب :account في :bank ليس له دفتر يومية في أودو. اجعل Odoo Code الخاص به الحساب الافتراضي لدفتر يومية بنكي في أودو، ثم احفظ الحساب مرة أخرى من صفحة تعديل الحساب.",
+    "Select Bank": "اختر البنك"
 }

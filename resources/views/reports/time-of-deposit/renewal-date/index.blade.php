@@ -342,7 +342,7 @@ use Carbon\Carbon;
 										
 										  <div class="col-md-2 mb-4">
                                             <label>{{__('Interest Amount')}} </label>
-                                            <input type="text" class="form-control" name="interest_amount" value="{{ $timeOfDeposit->getInterestAmountFormatted() }}">
+                                            <input type="text" class="form-control" name="interest_amount" value="{{ isset($renewalInterestAmount) ? number_format($renewalInterestAmount, 2) : $timeOfDeposit->getInterestAmountFormatted() }}">
                                         </div>
 										
                                         <div class="col-md-2 mb-4">

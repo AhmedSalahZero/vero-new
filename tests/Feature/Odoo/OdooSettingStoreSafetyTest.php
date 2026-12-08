@@ -4,6 +4,7 @@ namespace Tests\Feature\Odoo;
 
 use App\Http\Controllers\OdooSettingController;
 use App\Models\Company;
+use App\Models\FinancialInstitution;
 use App\OdooSetting;
 use App\Models\User;
 use App\Services\Api\OdooService;
@@ -38,6 +39,9 @@ class OdooSettingStoreSafetyTest extends TestCase
     private Company $company;
 
     private User $actor;
+
+    /** بنك من بنوك الشركة: كل صف إيراد لازم يتبعت ببنك من ساعة ما «All» اتشال */
+    private int $bankId;
 
     /**
      * * مش FakeOdooService كنوع : AuthTrait.php بينادي public_path() وقت
@@ -110,6 +114,13 @@ class OdooSettingStoreSafetyTest extends TestCase
         }
 
         $this->company = Company::findOrFail($companyId);
+        $bankId = FinancialInstitution::onlyForCompany($this->company->id)->onlyBanks()->value('id');
+
+        if (! $bankId) {
+            $this->markTestSkipped('The cash-vero company in this database has no bank.');
+        }
+
+        $this->bankId = (int) $bankId;
         $this->actor = $this->makeUser();
 
         self::$fake = $this->makeFakeOdooService();
@@ -202,8 +213,8 @@ class OdooSettingStoreSafetyTest extends TestCase
 
         $response = $this->actingAs($this->actor)->post($this->url(), [
             'revenues' => [
-                ['odoo_code' => 'IR-KEEP-1', 'bank' => null],
-                ['odoo_code' => 'IR-KEEP-2', 'bank' => null],
+                ['odoo_code' => 'IR-KEEP-1', 'bank' => $this->bankId],
+                ['odoo_code' => 'IR-KEEP-2', 'bank' => $this->bankId],
             ],
         ]);
 
@@ -229,7 +240,7 @@ class OdooSettingStoreSafetyTest extends TestCase
         self::$fake->forced = ['faultCode' => 2, 'faultString' => 'AccessDenied: res.users(1,)'];
 
         $response = $this->actingAs($this->actor)->post($this->url(), [
-            'revenues' => [['odoo_code' => 'IR-FAULT', 'bank' => null]],
+            'revenues' => [['odoo_code' => 'IR-FAULT', 'bank' => $this->bankId]],
             'bank_charges_code' => '5010',
         ]);
 
@@ -248,8 +259,8 @@ class OdooSettingStoreSafetyTest extends TestCase
 
         $this->actingAs($this->actor)->post($this->url(), [
             'revenues' => [
-                ['odoo_code' => 'IR-NEW-A', 'bank' => null],
-                ['odoo_code' => 'IR-NEW-B', 'bank' => null],
+                ['odoo_code' => 'IR-NEW-A', 'bank' => $this->bankId],
+                ['odoo_code' => 'IR-NEW-B', 'bank' => $this->bankId],
             ],
         ])->assertRedirect();
 
@@ -267,8 +278,8 @@ class OdooSettingStoreSafetyTest extends TestCase
 
         $this->actingAs($this->actor)->post($this->url(), [
             'revenues' => [
-                ['odoo_code' => 'IR-GOOD', 'bank' => null],
-                ['odoo_code' => 'IR-UNKNOWN', 'bank' => null],
+                ['odoo_code' => 'IR-GOOD', 'bank' => $this->bankId],
+                ['odoo_code' => 'IR-UNKNOWN', 'bank' => $this->bankId],
             ],
         ])->assertRedirect();
 
@@ -329,7 +340,7 @@ class OdooSettingStoreSafetyTest extends TestCase
 
         try {
             $this->actingAs($this->actor)->post($this->url(), [
-                'revenues' => [['odoo_code' => 'IR-ATOMIC', 'bank' => null]],
+                'revenues' => [['odoo_code' => 'IR-ATOMIC', 'bank' => $this->bankId]],
             ]);
         } catch (\Throwable $e) {
             $failure = $e;
@@ -340,6 +351,93 @@ class OdooSettingStoreSafetyTest extends TestCase
 
         $this->assertSame($before, $this->mappings(),
             'الكتابة فشلت في نُصّها — المفروض مفيش أي صف اتمسح');
+    }
+
+    /**
+     * * صف إيراد من غير بنك (زي «All» القديم) عمره ما بيتستخدم في قيد الفايدة ،
+     * * فبيترفض قبل ما نسأل أودو وقبل ما الربط القديم يتمسح
+     */
+    public function test_a_revenue_row_without_a_bank_is_refused_before_odoo_is_asked(): void
+    {
+        $this->seedMapping('IR-KEEP-NO-BANK', 9600);
+        $before = $this->mappings();
+
+        self::$fake->answers = ['IR-NO-BANK' => 7300];
+
+        $response = $this->actingAs($this->actor)->post($this->url(), [
+            'revenues' => [['odoo_code' => 'IR-NO-BANK', 'bank' => '']],
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionHas('fail', __('Choose a bank for every interest revenue account.'));
+        $this->assertSame($before, $this->mappings());
+        $this->assertSame([], self::$fake->calls, 'nothing is asked from Odoo');
+    }
+
+    /**
+     * * شركة مالهاش ربط: الفورم بيبعت صف فاضي (بنك فاضي وكود فاضي). الصف ده
+     * * مايتحسبش صف إيراد ، وباقي الإعدادات بتتحفظ عادي زي قبل شيل «All»
+     */
+    public function test_an_empty_revenue_row_does_not_block_saving_the_other_settings(): void
+    {
+        DB::table('interest_revenue_accounts')->where('company_id', $this->company->id)->delete();
+        self::$fake->answers = ['5010' => 4243];
+
+        $response = $this->actingAs($this->actor)->post($this->url(), [
+            'revenues' => [['odoo_code' => '', 'bank' => '']],
+            'cheques_receivable_code' => '5010',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionMissing('fail');
+        $this->assertSame(4243, (int) DB::table('odoo_settings')->where('company_id', $this->company->id)->value('cheques_receivable_id'));
+    }
+
+    /**
+     * * المستخدم بيفك ربط بنك بإنه يمسح الكود ويسيب البنك (الصف الوحيد مالوش زرار
+     * * مسح). الصف ده مش ربط ، فالربط القديم بيتمسح وباقي الإعدادات بتتحفظ
+     */
+    public function test_emptying_the_code_of_the_only_row_removes_the_link_and_saves_the_rest(): void
+    {
+        $this->seedMapping('IR-TO-UNLINK', 9700);
+        self::$fake->answers = ['5010' => 4244];
+
+        $response = $this->actingAs($this->actor)->post($this->url(), [
+            'revenues' => [['odoo_code' => '', 'bank' => $this->bankId]],
+            'cheques_receivable_code' => '5010',
+        ]);
+
+        $response->assertRedirect();
+        $response->assertSessionMissing('fail');
+        $this->assertSame([], $this->mappings());
+        $this->assertSame(4244, (int) DB::table('odoo_settings')->where('company_id', $this->company->id)->value('cheques_receivable_id'));
+    }
+
+    /** بعد رفض «اختار البنك» الصفوف اللي اليوزر كتبها بترجع في الصفحة */
+    public function test_the_typed_revenue_rows_come_back_after_a_refusal(): void
+    {
+        $index = route('odoo-settings.index', ['company' => $this->company->id]);
+
+        $response = $this->actingAs($this->actor)->from($index)->followingRedirects()->post($this->url(), [
+            'revenues' => [['odoo_code' => 'IR-TYPED-OK', 'bank' => $this->bankId], ['odoo_code' => 'IR-TYPED-NO-BANK', 'bank' => '']],
+        ]);
+
+        $response->assertOk();
+        $html = $response->getContent();
+        $this->assertStringContainsString(__('Choose a bank for every interest revenue account.'), $html);
+        $this->assertStringContainsString('value="IR-TYPED-OK"', $html);
+        $this->assertStringContainsString('value="IR-TYPED-NO-BANK"', $html);
+    }
+
+    public function test_the_bank_select_offers_no_all_option(): void
+    {
+        $html = view('other-odoo-settings.repeater-with-all', [
+            'company' => $this->company,
+            'financialInstitutionBanks' => FinancialInstitution::onlyForCompany($this->company->id)->onlyBanks()->get(),
+        ])->render();
+
+        $this->assertStringNotContainsString('value="all"', $html);
+        $this->assertStringContainsString(__('Select Bank'), $html);
     }
 
     /**

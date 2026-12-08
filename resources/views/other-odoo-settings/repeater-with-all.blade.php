@@ -29,16 +29,28 @@
 </style>
 
 <div id="repeater-container" data-name="revenues">
-	@foreach(count($company->interestRevenuesAccounts) ? $company->interestRevenuesAccounts : [null]  as $interestRevenuesAccount)
+	@php
+		/**
+		 * * بعد رفض الحفظ الصفوف اللي اليوزر كتبها بترجع زي ما هي ، مش اللي في الداتابيز
+		 */
+		$revenueRows = is_array(old('revenues'))
+			? collect(old('revenues'))->filter(fn ($row) => is_array($row))->map(fn ($row) => ['bank' => $row['bank'] ?? null, 'code' => $row['odoo_code'] ?? ''])->values()
+			: $company->interestRevenuesAccounts->map(fn ($account) => ['bank' => $account->getFinancialInstitutionId(), 'code' => $account->getOdooCode()]);
+		if ($revenueRows->isEmpty()) {
+			$revenueRows = collect([['bank' => null, 'code' => '']]);
+		}
+	@endphp
+	@foreach($revenueRows as $revenueRow)
     <div class="repeater-row d-flex align-items-center" data-first="true">
 
         <div class="col-md-3">
             <label for="">{{ __('Bank') }} @include('star')</label>
             <select name="financial_institution_id" class="bank-select form-control">
-                <option value="all" selected>All</option>
+                {{-- «All» اتشال لحد ما العميل يطلبه: قيد الفايدة بيدوّر على البنك بالظبط ، والاختيار ده مكانش بيتحفظ أصلاً --}}
+                <option value="" {{ $revenueRow['bank'] ? '' : 'selected' }}>{{ __('Select Bank') }}</option>
                 @foreach($financialInstitutionBanks as $financialInstitutionBank)
                 <option value="{{ $financialInstitutionBank->id }}" 
-				{{ isset($interestRevenuesAccount) && $interestRevenuesAccount->getFinancialInstitutionId() == $financialInstitutionBank->id ? 'selected' : '' }}
+				{{ $revenueRow['bank'] == $financialInstitutionBank->id ? 'selected' : '' }}
 				>{{ $financialInstitutionBank->getName() }}</option>
                 @endforeach
 
@@ -47,7 +59,7 @@
 
         <div class="col-md-3">
             <label for="">{{ __('Chart Of Account Number') }} @include('star')</label>
-            <input type="text" value="{{ isset($interestRevenuesAccount)  ? $interestRevenuesAccount->getOdooCode() : ''  }}" class="code-input form-control" name="odoo_code" placeholder="{{ __('Chart Of Account Number') }}">
+            <input type="text" value="{{ $revenueRow['code'] }}" class="code-input form-control" name="odoo_code" placeholder="{{ __('Chart Of Account Number') }}">
         </div>
 
         {{-- @if(!isset($model)) --}}
@@ -85,10 +97,9 @@
         const currentValue = bankSelect.value;
 
         // Set name attributes based on fixedName
-        bankSelect.name = currentValue !== 'all' ? `${fixedName}[${index}][bank]` : 'bank';
+        bankSelect.name = `${fixedName}[${index}][bank]`;
         if (codeInput) {
-            codeInput.name = currentValue !== 'all' ? `${fixedName}[${index}][odoo_code]` : 'odoo_code';
-
+            codeInput.name = `${fixedName}[${index}][odoo_code]`;
         }
         // nameInput.name = currentValue !== 'all' ? `${fixedName}[${index}][name]` : 'name';
 
@@ -117,37 +128,30 @@
         }
 
         // Update selected banks list
-        if (updatedBankSelect.value !== 'all' && !selectedBanks.includes(updatedBankSelect.value)) {
+        if (updatedBankSelect.value !== '' && !selectedBanks.includes(updatedBankSelect.value)) {
             selectedBanks.push(updatedBankSelect.value);
         }
 
         // Update repeater button state
-        updatedRepeaterButton.disabled = updatedBankSelect.value === 'all';
+        updatedRepeaterButton.disabled = updatedBankSelect.value === '';
 
         // Handle bank selection change
         updatedBankSelect.addEventListener('change', () => {
-            updatedRepeaterButton.disabled = updatedBankSelect.value === 'all';
-            // Update name attributes based on selection
-            updatedBankSelect.name = updatedBankSelect.value !== 'all' ? `${fixedName}[${index}][bank]` : 'bank';
-            if (updatedCodeInput) {
-                updatedCodeInput.name = updatedBankSelect.value !== 'all' ? `${fixedName}[${index}][odoo_code]` : 'odoo_code';
-
-            }
-            //          updatedNameInput.name = updatedBankSelect.value !== 'all' ? `${fixedName}[${index}][name]` : 'name';
+            updatedRepeaterButton.disabled = updatedBankSelect.value === '';
 
             // Update selected banks list
             selectedBanks = Array.from(document.querySelectorAll('.bank-select'))
                 .map(select => select.value)
-                .filter(value => value !== 'all');
+                .filter(value => value !== '');
         });
 
         // Handle repeater button click
         updatedRepeaterButton.addEventListener('click', () => {
-            if (updatedBankSelect.value !== 'all') {
+            if (updatedBankSelect.value !== '') {
                 addNewRow(updatedBankSelect.value);
-                const allOption = updatedBankSelect.querySelector('option[value="all"]');
-                if (allOption) {
-                    allOption.remove();
+                const placeholderOption = updatedBankSelect.querySelector('option[value=""]');
+                if (placeholderOption) {
+                    placeholderOption.remove();
                 }
             }
         });
@@ -172,9 +176,9 @@
         // Configure new row
         newRow.removeAttribute('data-first');
         const bankSelect = newRow.querySelector('.bank-select');
-        const allOption = bankSelect.querySelector('option[value="all"]');
-        if (allOption) {
-            allOption.remove();
+        const placeholderOption = bankSelect.querySelector('option[value=""]');
+        if (placeholderOption) {
+            placeholderOption.remove();
         }
 
         // Remove all previously selected banks
@@ -188,7 +192,7 @@
         // Explicitly select the first available option
         if (bankSelect.options.length > 0) {
             bankSelect.selectedIndex = 0;
-            if (bankSelect.value !== 'all' && !selectedBanks.includes(bankSelect.value)) {
+            if (bankSelect.value !== '' && !selectedBanks.includes(bankSelect.value)) {
                 selectedBanks.push(bankSelect.value);
             }
         }
