@@ -138,7 +138,7 @@ use App\Models\MoneyReceived;
                                     <td class="text-transform" data-currency="{{ $moneyReceived->getReceivingCurrency() }}">{{ $moneyReceived->getCurrencyToReceivingCurrencyFormatted() }}</td>
                                     <td class="bank-max-width">{{ $moneyReceived->cheque->getDraweeBankName() }}</td>
                                     <td class="text-nowrap">{{ $moneyReceived->cheque->getDueDateFormatted() }}</td>
-                                    <td>{{ $moneyReceived->cheque->getDueAfterDays() }}</td>
+                                    <td class="text-nowrap">{{ $moneyReceived->cheque->getDueAfterDays() }}</td>
                                     @php
                                     $dueStatus = $moneyReceived->cheque->getDueStatusFormatted() ;
                                     @endphp

@@ -383,12 +383,9 @@ class Cheque extends Model
         return $this->account_type ;
     }
 
-    public function getDueAfterDays()
+    public function getDueAfterDays(): int|string
     {
-        $firstDate = Carbon::make($this->getDueDate());
-        $secondDate = Carbon::make($this->moneyReceived->getReceivingDate());
-
-        return getDiffBetweenTwoDatesInDays($firstDate, $secondDate);
+        return formatDaysUntilDueDate($this->getDueDate());
     }
 	public static function deleteLimitUpdateRowFromStatement($overdraftAgainstCommercialPaperLimit)
 	{
