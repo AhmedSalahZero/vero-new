@@ -571,7 +571,7 @@
  								<div class="col-md-8 mb-3">
                                     <select name="financial_institution_id" data-currency="{{ $currency }}" js-refresh-medium-term-loan-chart class="form-control financial-instutiton-js">
 									<option value="0"> {{ __('All') }} </option>
-                                        @foreach(\App\Models\FinancialInstitution::onlyCompany($company->id)->onlyHasMediumTermLoans($currency)->get() as $financialInstitutionsThatHaveMediumTermLoan)
+                                        @foreach(\App\Models\FinancialInstitution::onlyCompany($company->id)->onlyHasMediumTermLoans($currency)->orderByBankName()->get() as $financialInstitutionsThatHaveMediumTermLoan)
                                         <option value="{{ $financialInstitutionsThatHaveMediumTermLoan->id }}">{{ $financialInstitutionsThatHaveMediumTermLoan->getName() }}</option>
                                         @endforeach
                                     </select>

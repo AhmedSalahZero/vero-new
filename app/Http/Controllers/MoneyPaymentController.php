@@ -147,7 +147,7 @@ class MoneyPaymentController
         $outgoingTransfer = $company->getMoneyPaymentOutgoingTransfer($outgoingTransferStartDate, $outgoingTransferEndDate,$activeTab)->paginate($paginationPerPage,['*'],'outgoingTransferPage') ;
         $payableCheques = $company->getMoneyPaymentPayableCheques($payableChequesStartDate, $payableChequesEndDate,$activeTab)->paginate($paginationPerPage,['*'],'payableChequesPage');
         
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         
         $accountTypes = AccountType::onlyCashAccounts()->get();
         // $cashPayments = $activeTab == MoneyPayment::CASH_PAYMENT ? $this->applyFilter ($request, $cashPayments) :$cashPayments  ;
@@ -215,7 +215,7 @@ class MoneyPaymentController
         
         $accountTypes = AccountType::onlyCashAccounts()->get();
         $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $selectedCurrency = $supplierInvoiceId ? SupplierInvoice::where('id', $supplierInvoiceId)->first()->getCurrency() : null;
 
         $invoiceNumber = $supplierInvoiceId ? SupplierInvoice::where('id', $supplierInvoiceId)->first()->getInvoiceNumber():null;
@@ -564,7 +564,7 @@ class MoneyPaymentController
         $banks = Bank::pluck('view_name', 'id');
         $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
         $accountTypes = AccountType::onlyCashAccounts()->get();
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $partnerType = $moneyPayment->partner->getSupplierType();
 		
 		// $customerInvoice = CustomerInvoice::find($supplierInvoiceId);

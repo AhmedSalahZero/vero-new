@@ -32,14 +32,14 @@ class OpeningBalancesController
     }
 	protected function getViewVars(Company $company, Request $request):array 
 	{
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $accountTypes = AccountType::onlyCashAccounts()->get();
         $selectedBanks = MoneyReceived::getDrawlBanksForCurrentCompany($company->id) ;
         $customers = Partner::where('company_id', $company->id)->where('is_customer', 1)->orderBy('name', 'asc')->get()->formattedForSelect(true, 'getId', 'getName');
         $suppliers = Partner::where('company_id', $company->id)->where('is_supplier', 1)->orderBy('name', 'asc')->get()->formattedForSelect(true, 'getId', 'getName');
         $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
         $branchCurrencies = Branch::where('company_id', $company->id)->pluck('currency', 'id');
-        $banks = Bank::pluck('view_name', 'id');
+        $banks = Bank::orderBy('view_name')->pluck('view_name', 'id');
 		
 		return [
             'company' => $company,

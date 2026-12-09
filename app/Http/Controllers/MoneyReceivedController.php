@@ -100,7 +100,7 @@ class MoneyReceivedController
         
         
         
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         
         $accountTypes = AccountType::onlyCashAccounts()->get();
         // $receivedCashesInSafe = $activeTab == MoneyReceived::CASH_IN_SAFE ? $this->applyFilter($request, $receivedCashesInSafe) :$receivedCashesInSafe  ;
@@ -224,11 +224,11 @@ class MoneyReceivedController
         $customerInvoiceCurrencies = CustomerInvoice::getCurrencies($customerInvoiceId);
         
         $viewName = $isDownPayment  ?  'reports.moneyReceived.down-payments-form' : 'reports.moneyReceived.form';
-        $banks = Bank::pluck('view_name', 'id');
+        $banks = Bank::orderBy('view_name')->pluck('view_name', 'id');
         $accountTypes = AccountType::onlyCashAccounts()->get();
         $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
         $selectedBanks = MoneyReceived::getDrawlBanksForCurrentCompany($company->id) ;
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $invoiceNumber = $customerInvoiceId ? CustomerInvoice::where('id', $customerInvoiceId)->first()->getInvoiceNumber():null;
         /**
          * * for contracts
@@ -563,11 +563,11 @@ class MoneyReceivedController
         
         
         $viewName = $isDownPayment  ?  'reports.moneyReceived.down-payments-form' : 'reports.moneyReceived.form';
-        $banks = Bank::pluck('view_name', 'id');
+        $banks = Bank::orderBy('view_name')->pluck('view_name', 'id');
         $selectedBanks = MoneyReceived::getDrawlBanksForCurrentCompany($company->id) ;
         $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
         $accountTypes = AccountType::onlyCashAccounts()->get();
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $selectedBanks = MoneyReceived::getDrawlBanksForCurrentCompany($company->id) ;
         /**
          * * for contracts

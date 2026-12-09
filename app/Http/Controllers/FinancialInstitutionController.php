@@ -109,7 +109,7 @@ class FinancialInstitutionController
 	public function create(Company $company)
 	{
 		$exceptBanks = FinancialInstitution::where('company_id',$company->id)->pluck('bank_id')->toArray() ;
-		$banks = Bank::whereNotIn('id',$exceptBanks)->pluck('view_name','id');
+		$banks = Bank::whereNotIn('id',$exceptBanks)->orderBy('view_name')->pluck('view_name','id');
 		$selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
         return view('reports.financial-institution.form',[
 			'banks'=>$banks,
@@ -158,7 +158,7 @@ class FinancialInstitutionController
 	public function edit(Company $company , Request $request , FinancialInstitution $financialInstitution){
 		$exceptBanks = FinancialInstitution::where('company_id',$company->id)->pluck('bank_id')->toArray() ;
 		$exceptBanks = HArr::removeKeyFromArrayByValue($exceptBanks,[$financialInstitution->bank_id]);
-		$banks = Bank::whereNotIn('id',$exceptBanks)->pluck('view_name','id');
+		$banks = Bank::whereNotIn('id',$exceptBanks)->orderBy('view_name')->pluck('view_name','id');
 		$selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
 		
         return view('reports.financial-institution.form',[
