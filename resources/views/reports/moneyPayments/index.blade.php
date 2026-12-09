@@ -153,7 +153,7 @@ $banks = [];
                                     <td class="bank-max-width">{{ $moneyPayment->payableCheque->getAccountTypeName() }}</td>
                                     <td class="text-nowrap">{{ $moneyPayment->payableCheque->getAccountNumber() }}</td>
                                     <td class="text-nowrap">{{ $moneyPayment->payableCheque->getDueDateFormatted() }}</td>
-                                    <td>{{ $moneyPayment->payableCheque->getDueAfterDays() }}</td>
+                                    <td class="text-nowrap">{{ $moneyPayment->payableCheque->getDueAfterDays() }}</td>
                                     @php
                                     $dueStatus = $moneyPayment->payableCheque->getDueStatusFormatted() ;
                                     @endphp

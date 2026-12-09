@@ -1456,5 +1456,6 @@
     "This deposit was already renewed from :date.": "تم تجديد هذه الوديعة من تاريخ :date من قبل.",
     "Choose a bank for every interest revenue account.": "اختر البنك لكل حساب إيراد فوائد.",
     "Account :account at :bank has no Odoo journal. In Odoo, make its Odoo Code the default account of a bank journal, then save the account again from the account edit page.": "الحساب :account في :bank ليس له دفتر يومية في أودو. اجعل Odoo Code الخاص به الحساب الافتراضي لدفتر يومية بنكي في أودو، ثم احفظ الحساب مرة أخرى من صفحة تعديل الحساب.",
-    "Select Bank": "اختر البنك"
+    "Select Bank": "اختر البنك",
+    "Overdue by :days day|Overdue by :days days": "متأخر :days يوم|متأخر يومًا واحدًا|متأخر يومين|متأخر :days أيام|متأخر :days يومًا|متأخر :days يوم"
 }
