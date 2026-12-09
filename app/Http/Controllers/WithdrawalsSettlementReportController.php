@@ -15,7 +15,7 @@ class WithdrawalsSettlementReportController
     use GeneralFunctions;
     public function index(Company $company)
 	{
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyHasOverdrafts()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyHasOverdrafts()->orderByBankName()->get();
 		$accountTypes = AccountType::onlyOverdraftsAccounts()->where('id','!=',32)->get();
 		
         return view('reports.withdrawals_settlement_report_form', [

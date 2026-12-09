@@ -150,10 +150,12 @@ $(document).on('change','[js-get-bank]',function(e){
 			success:function(res){
 				var banks = res.banks
 				var options = '';
-				for(var id in banks){
-					var name = banks[id]
-					options+=`<option value="${id}">${name}</option>`
-				}
+				// The browser keeps number keys in id order, so sort by name here.
+				Object.keys(banks).sort(function(a, b){
+					return String(banks[a]).localeCompare(String(banks[b]))
+				}).forEach(function(id){
+					options+=`<option value="${id}">${banks[id]}</option>`
+				})
 				$('select#bank-id').empty().append(options).trigger('change')
 			}
 			

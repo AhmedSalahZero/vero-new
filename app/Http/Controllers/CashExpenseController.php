@@ -199,7 +199,7 @@ class CashExpenseController
 		$clientsWithContracts = Partner::onlyCompany($company->id)	->onlyCustomers()->onlyThatHaveContracts()->get();
 		$accountTypes = AccountType::onlyCashAccounts()->get();
 		$selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
 	
 		$cashExpenseCategories = CashExpenseCategory::where('company_id',$company->id)->orderBy('name','asc')->get()->formattedForSelect(true,'getId','getName');
         return view($viewName,[
@@ -370,7 +370,7 @@ class CashExpenseController
 		$banks = Bank::pluck('view_name','id');
 		$selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
 		$accountTypes = AccountType::onlyCashAccounts()->get();
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         return view($viewName,[
 			'banks'=>$banks,
 			'clientsWithContracts'=>$clientsWithContracts,

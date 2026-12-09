@@ -12,7 +12,7 @@ class OdooSettingController
     // use GeneralFunctions;
 	public function index(Company $company,Request $request)
 	{
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         return view('other-odoo-settings.form', [
 			'company'=>$company,
 			'model'=>$company->odooSetting,

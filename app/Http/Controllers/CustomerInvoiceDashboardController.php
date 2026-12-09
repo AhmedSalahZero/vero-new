@@ -43,7 +43,7 @@ class CustomerInvoiceDashboardController extends Controller
     {
 			// start fully SecuredOverdraft
 			$mediumTermLoansArr = [];
-			$allFullySecuredOverdraftBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasFullySecuredOverdrafts()->get();
+			$allFullySecuredOverdraftBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasFullySecuredOverdrafts()->orderByBankName()->get();
 			$fullySecuredOverdraftAccountTypes = AccountType::onlyFullySecuredOverdraft()->get();
 			$fullySecuredOverdraftCardData = [];
 			$cdAccountTypeId = AccountType::onlyCdAccounts()->first()->id ;
@@ -54,7 +54,7 @@ class CustomerInvoiceDashboardController extends Controller
 			
 		// start cleanOverdraft
 		 
-		$allCleanOverdraftBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasCleanOverdrafts()->get();
+		$allCleanOverdraftBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasCleanOverdrafts()->orderByBankName()->get();
 		$cleanOverdraftAccountTypes = AccountType::onlyCleanOverdraft()->get();
         $cleanOverdraftCardData = [];
 		$totalRoomForEachCleanOverdraftId =  [];
@@ -63,7 +63,7 @@ class CustomerInvoiceDashboardController extends Controller
 		
 		// start overdraft Against Commercial Paper
 		 
-		$allOverdraftAgainstCommercialPaperBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasOverdraftAgainstCommercialPapers()->get();
+		$allOverdraftAgainstCommercialPaperBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasOverdraftAgainstCommercialPapers()->orderByBankName()->get();
 		$overdraftAgainstCommercialPaperAccountTypes = AccountType::onlyOverdraftAgainstCommercialPaper()->get();
         $overdraftAgainstCommercialPaperCardData = [];
 		$totalRoomForEachOverdraftAgainstCommercialPaperId =  [];
@@ -72,7 +72,7 @@ class CustomerInvoiceDashboardController extends Controller
 		
 			// start overdraft Against Assignment Of Contract
 		 
-			$allOverdraftAgainstAssignmentOfContractBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasOverdraftAgainstAssignmentOfContracts()->get();
+			$allOverdraftAgainstAssignmentOfContractBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->onlyHasOverdraftAgainstAssignmentOfContracts()->orderByBankName()->get();
 			$overdraftAgainstAssignmentOfContractAccountTypes = AccountType::onlyOverdraftAgainstAssignmentOfContract()->get();
 			$overdraftAgainstAssignmentOfContractCardData = [];
 			$totalRoomForEachOverdraftAgainstAssignmentOfContractId =  [];
@@ -723,7 +723,7 @@ class CustomerInvoiceDashboardController extends Controller
 	public function viewLGLCDashboard(Company $company, Request $request)
     {
 			// start fully SecuredOverdraft
-			$financialInstitutions = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+			$financialInstitutions = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
 			$charts =  [];
 			$tablesData = [];
 			

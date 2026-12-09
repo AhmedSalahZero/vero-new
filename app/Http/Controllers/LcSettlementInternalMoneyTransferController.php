@@ -74,7 +74,7 @@ class LcSettlementInternalMoneyTransferController
 	{
 		$banks = Bank::pluck('view_name','id');
 		// $selectedBranches =  Branch::getBranchesForCurrentCompany($company->id) ;
-		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+		$financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
 		$accountTypes = AccountType::onlyCurrentAccount()->get();
 		return [
 			'banks'=>$banks,

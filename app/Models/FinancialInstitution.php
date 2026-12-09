@@ -144,6 +144,16 @@ class FinancialInstitution extends Model
 	{
 		$builder->where('type',self::BANK);
 	}
+	/**
+	 * A to Z by the name getName() shows, for the bank dropdowns.
+	 * A subquery instead of a join, so no column clashes with the other scopes.
+	 */
+	public function scopeOrderByBankName(Builder $builder)
+	{
+		$builder
+		->orderByRaw('CASE WHEN financial_institutions.type = ? THEN (SELECT banks.view_name FROM banks WHERE banks.id = financial_institutions.bank_id) ELSE financial_institutions.name END', [self::BANK])
+		->orderBy('financial_institutions.id');
+	}
 	public function scopeOnlyHasCleanOverdrafts(Builder $builder){
 		$builder
 		->has('cleanOverdrafts');

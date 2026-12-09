@@ -123,22 +123,22 @@ class LetterOfGuaranteeIssuanceController
     {
         $cdOrTdAccountTypes = [];
 
-        $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->onlyHasLgFacility()->get();
+        $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->onlyHasLgFacility()->orderByBankName()->get();
         $errorMessage = __('Please Create / Renew Existing Banking Facilities LGs Contracts');
         // $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->onlyHasLgFacility()->get();
         if ($source == LetterOfGuaranteeIssuance::AGAINST_CD) {
-            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->get();
+            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->orderByBankName()->get();
             $cdOrTdAccountTypes = AccountType::onlyCdAccounts()->get();
             $errorMessage = __('Please Create / Renew Existing at least one CD');
         } elseif ($source == LetterOfGuaranteeIssuance::AGAINST_TD) {
-            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->get();
+            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->orderByBankName()->get();
             $cdOrTdAccountTypes = AccountType::onlyTdAccounts()->get();
             $errorMessage = __('Please Create / Renew Existing at least one TD');
         }
         
         
         if ($source == LetterOfGuaranteeIssuance::HUNDRED_PERCENTAGE_CASH_COVER) {
-            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->get();
+            $financialInstitutionBanks = FinancialInstitution::with('letterOfGuaranteeFacilities')->onlyForCompany($company->id)->onlyBanks()->onlyForSource($source)->orderByBankName()->get();
             $errorMessage = null;
         }
         

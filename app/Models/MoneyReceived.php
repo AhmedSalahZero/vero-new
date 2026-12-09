@@ -747,7 +747,8 @@ class MoneyReceived extends Model implements IHasDebitCurrentAccountStatement
 				$banksFormatted[$bankId] = $bank->getViewName() ;
 			}
 		}
-		return $banksFormatted; 
+		asort($banksFormatted, SORT_NATURAL | SORT_FLAG_CASE);
+		return $banksFormatted;
 	}
 	
 	

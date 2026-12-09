@@ -87,7 +87,7 @@ class LGLCSBanktatementController
     {
         $lcSources = LetterOfCreditIssuance::lcSources();
         $selectedCurrency = $request->get('currency');
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
 
         return view('lg_lc_statement_form', [
             'company' => $company,

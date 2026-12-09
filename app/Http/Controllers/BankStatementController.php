@@ -38,7 +38,7 @@ class BankStatementController
     {
         $selectedAccountTypeName = $request->get('accountType');
         $selectedCurrency  = $request->get('currency');
-        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->get();
+        $financialInstitutionBanks = FinancialInstitution::onlyForCompany($company->id)->onlyBanks()->orderByBankName()->get();
         $accountTypes = AccountType::onlyCashAccounts()->get();
         return view('bank_statement_form', [
             'company' => $company,
