@@ -25,6 +25,7 @@ use App\Models\PurchaseOrder;
 use App\Models\SupplierInvoice;
 use App\Models\TimeOfDeposit;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -394,6 +395,14 @@ class LetterOfCreditIssuanceController
 	public function backToRunningStatus(Company $company,Request $request,LetterOfCreditIssuance $letterOfCreditIssuance,string $source)
 	{
 		return OdooSync::transaction(function () use ($company, $request, $letterOfCreditIssuance, $source) {
+			/**
+			 * * دوسة تانية او تاب قديم : الاعتماد رجع ساري خلاص ، فمفيش حاجة تتمسح
+			 */
+			$letterOfCreditIssuance = LockedRow::reread($letterOfCreditIssuance);
+			if (!$letterOfCreditIssuance->isPaid()) {
+				return redirect()->back()->with('fail', __('This letter of credit is already running.'));
+			}
+
 			return $this->backToRunningStatusWithinTransaction($company, $request, $letterOfCreditIssuance, $source);
 		});
 	}
@@ -452,6 +461,12 @@ class LetterOfCreditIssuanceController
 	public function markAsPaid(Company $company,StoreNewSettlementWithLcIssuanceRequest $request,LetterOfCreditIssuance $letterOfCreditIssuance,string $source)
 	{
 		return OdooSync::transaction(function () use ($company, $request, $letterOfCreditIssuance, $source) {
+			/**
+			 * * الدفع التاني بيمسح حركات الدفع الاول و يعيدها (ده مقصود) . القفل بيخلي
+			 * * الطلبين ورا بعض ، عشان التاني يشوف حركات الاول و يمسحها بدل ما تتكرر
+			 */
+			$letterOfCreditIssuance = LockedRow::reread($letterOfCreditIssuance);
+
 			return $this->markAsPaidWithinTransaction($company, $request, $letterOfCreditIssuance, $source);
 		});
 	}

@@ -22,6 +22,7 @@ use App\Models\Partner;
 use App\Models\SalesOrder;
 use App\Services\Api\OdooPayment;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use App\Traits\Models\HasBasicFilter;
 use Carbon\Carbon;
@@ -687,15 +688,40 @@ class MoneyReceivedController
     
         $data['account_number'] = is_null($data['account_number']) ? $request->get('account_number') : $data['account_number'] ;
         $data['status'] = Cheque::UNDER_COLLECTION;
+        /**
+         * * شيك اتحصّل من تاب تاني ما ينفعش يرجع تحت التحصيل من هنا (الايداع بتاعه
+         * * بيفضل في كشف البنك) . لو فيه واحد منهم في الدفعة ، الدفعة كلها بتترفض قبل
+         * * ما يتكتب اي حاجة ، عشان اليوزر يعيد الاختيار من الصفحة بعد التحديث
+         */
+        $collectedNumbers = $this->collectedChequeNumbers($company, $moneyReceivedIds);
+        if ($collectedNumbers !== []) {
+            return $this->sendToCollectionRefusal($company, $request, __('These cheques are already collected: :numbers. Nothing was saved.', ['numbers' => implode(', ', $collectedNumbers)]));
+        }
         
+        $savedCount = 0;
         foreach ($moneyReceivedIds as $moneyReceivedId) {
             /**
              * @var MoneyReceived $moneyReceived
              */
-            $moneyReceived = MoneyReceived::find($moneyReceivedId) ;
+            $moneyReceived = MoneyReceived::where('company_id', $company->id)->findOrFail($moneyReceivedId) ;
+            $moneyReceived = DB::transaction(function () use ($moneyReceived, $data) {
+                $moneyReceived = LockedRow::reread($moneyReceived);
+                if ($moneyReceived->cheque->status === Cheque::COLLECTED) {
+                    return null;
+                }
+                $data['expected_collection_date'] = $moneyReceived->cheque->calculateChequeExpectedCollectionDate($data['deposit_date'], $data['clearance_days']);
+                $moneyReceived->cheque->update(array_merge($data, ['updated_at'=>now()]));
+
+                return $moneyReceived;
+            });
+            if (! $moneyReceived) {
+                // Collected by another tab after the check above. The cheques before it in this batch are already saved.
+                $chequeNumber = Cheque::where('money_received_id', $moneyReceivedId)->value('cheque_number');
+
+                return $this->sendToCollectionRefusal($company, $request, __('Cheque :number was not saved because its status has already changed. Cheques saved before it: :count. Refresh the page to see the current status.', ['number' => $chequeNumber, 'count' => $savedCount]));
+            }
+            $savedCount++;
             $isOpening = $moneyReceived->isOpenBalance();
-            $data['expected_collection_date'] = $moneyReceived->cheque->calculateChequeExpectedCollectionDate($data['deposit_date'], $data['clearance_days']);
-            $moneyReceived->cheque->update(array_merge($data, ['updated_at'=>now()]));
             if (!$isOpening) {
                 if ($hasOdooIntegration) {
                     foreach ($moneyReceived->settlements as $settlement) {
@@ -720,6 +746,51 @@ class MoneyReceivedController
         return redirect()->route('view.money.receive', ['company'=>$company->id,'active'=>MoneyReceived::CHEQUE_UNDER_COLLECTION]);
         
     }
+
+    /** The cheque numbers among these receipts of the company whose cheque is already collected. */
+    private function collectedChequeNumbers(Company $company, array $moneyReceivedIds): array
+    {
+        return Cheque::whereIn('money_received_id', $moneyReceivedIds)
+            ->whereHas('moneyReceived', fn ($query) => $query->where('company_id', $company->id))
+            ->where('status', Cheque::COLLECTED)
+            ->pluck('cheque_number')
+            ->all();
+    }
+
+    /**
+     * * مودال الارسال للتحصيل بيبعت بـ ajax ، و بيعرض res.msg و بعدين يروح لـ res.pageLink
+     * * في النجاح و الفشل . الـ redirect كان هيرجع الصفحة نفسها و المودال يقول Done
+     */
+    private function sendToCollectionRefusal(Company $company, Request $request, string $message)
+    {
+        $pageLink = route('view.money.receive', ['company'=>$company->id,'active'=>MoneyReceived::CHEQUE_UNDER_COLLECTION]);
+        if ($request->ajax()) {
+            return response()->json([
+                'status'=>false ,
+                'msg'=>$message,
+                'pageLink'=>$pageLink
+            ]);
+        }
+
+        return redirect()->back()->with('fail', $message);
+    }
+
+    /**
+     * * الحالة اتغيرت من دوسة تانية او تاب تاني قبل الطلب ده . مودال التحصيل بيبعت
+     * * بزرار .submit-form-btn (ajax) اللي بيعرض res.message لما status = false
+     */
+    private function chequeStatusAlreadyChanged(Request $request)
+    {
+        $message = __('The status of this cheque has already changed. Refresh the page to see its current status.');
+        if ($request->ajax()) {
+            return response()->json([
+                'status'=>false ,
+                'message'=>$message
+            ]);
+        }
+
+        return redirect()->back()->with('fail', $message);
+    }
     /**
      * * تحديد ان الشيك دا تم بالفعل صرفة من البنك ونزل في حسابك
      */
@@ -731,24 +802,33 @@ class MoneyReceivedController
          */
         // $collectionFeesAmount = $request->get('collection_fees',0) ;
         $actualCollectionDate = Carbon::make($request->get('actual_collection_date'))->format('Y-m-d')  ;
-        $moneyReceived->cheque->update([
-            'status'=>Cheque::COLLECTED,
-            // 'collection_fees'=>$collectionFeesAmount,
-            'actual_collection_date'=>$actualCollectionDate
-        ]);
-        $chequeNumber = $moneyReceived->cheque->getChequeNumber();
-        $accountType = AccountType::find($moneyReceived->cheque->account_type) ;
-        $currency = $moneyReceived->getReceivingCurrency();
-        $receivedAmount = $moneyReceived->getReceivedAmount();
-        // $receivingDate = $moneyReceived->getReceivingDate();
-        $moneyType = MoneyReceived::CHEQUE;
-        $accountNumber = $moneyReceived->cheque->account_number ;
-        $financialInstitutionId = $moneyReceived->cheque->getDrawlBankId();
-        $financialInstitution = $moneyReceived->cheque->getDrawlBank();
         /**
-         * @var AccountType $accountType ;
+         * * الدوسة التانية (او تاب تاني) كانت بتنزّل فلوس الشيك في البنك مرتين . القفل
+         * * بيخلي الطلب التاني يستنى الاول ، و بعدها يلاقي الشيك اتحصّل فيترفض
          */
-        $moneyReceived->handleDebitStatement($financialInstitutionId, $accountType, $accountNumber, $moneyType, $actualCollectionDate, $receivedAmount, $currency, null);
+        $moneyReceived = DB::transaction(function () use ($moneyReceived, $actualCollectionDate) {
+            $moneyReceived = LockedRow::reread($moneyReceived);
+            if (!$moneyReceived->cheque || $moneyReceived->cheque->status !== Cheque::UNDER_COLLECTION) {
+                return null;
+            }
+            $moneyReceived->cheque->update([
+                'status'=>Cheque::COLLECTED,
+                // 'collection_fees'=>$collectionFeesAmount,
+                'actual_collection_date'=>$actualCollectionDate
+            ]);
+            $accountType = AccountType::find($moneyReceived->cheque->account_type) ;
+            /**
+             * @var AccountType $accountType ;
+             */
+            $moneyReceived->handleDebitStatement($moneyReceived->cheque->getDrawlBankId(), $accountType, $moneyReceived->cheque->account_number, MoneyReceived::CHEQUE, $actualCollectionDate, $moneyReceived->getReceivedAmount(), $moneyReceived->getReceivingCurrency(), null);
+
+            return $moneyReceived;
+        });
+        if (!$moneyReceived) {
+            return $this->chequeStatusAlreadyChanged($request);
+        }
+        $currency = $moneyReceived->getReceivingCurrency();
+        $financialInstitution = $moneyReceived->cheque->getDrawlBank();
         // $moneyReceived->handleCreditStatement($company->id , $financialInstitutionId , $accountType,$accountNumber,'fees',$actualCollectionDate,$collectionFeesAmount,null,$currency,__('Cheque Collection Fees - Cheque [ :number ]' ,['number'=>$chequeNumber],'en' ),__('Cheque Collection Fees - Cheque [ :number ]' ,['number'=>$chequeNumber],'ar' ));
         
         $hasOdooIntegration = $company->hasOdooIntegrationCredentials();
@@ -838,7 +918,14 @@ class MoneyReceivedController
          * its side, the local rows must come back too, so the two never
          * disagree. Creates stay outside and after the commit.
          */
-        OdooSync::transaction(function () use ($company, &$moneyReceived, &$OdooPaymentService, $updateChequeData, $isOpenBalance, $hasOdooIntegration) {
+        $alreadyChanged = false;
+        OdooSync::transaction(function () use ($company, &$moneyReceived, &$OdooPaymentService, &$alreadyChanged, $updateChequeData, $isOpenBalance, $hasOdooIntegration) {
+            $moneyReceived = LockedRow::reread($moneyReceived);
+            if (!$moneyReceived->cheque || $moneyReceived->cheque->status !== Cheque::COLLECTED) {
+                $alreadyChanged = true;
+
+                return;
+            }
             $moneyReceived->cheque->update($updateChequeData);
 
             while ($currentStatement = $moneyReceived->getCurrentStatement()) {
@@ -870,6 +957,10 @@ class MoneyReceivedController
             }
         });
 
+        if ($alreadyChanged) {
+            return $this->chequeStatusAlreadyChanged($request);
+        }
+
         // Re-creating the down payment in Odoo is a CREATE, so it stays out
         // of the transaction — no XML-RPC round trip with the DB held open.
         $moneyReceived->handleOdooDownPayments($OdooPaymentService, $hasOdooIntegration);
@@ -886,16 +977,27 @@ class MoneyReceivedController
             $OdooPaymentService = new OdooPayment($company);
         }
         $isOpeningBalance = $moneyReceived->isOpenBalance();
-        $moneyReceived->cheque->update([
-            'status'=>Cheque::IN_SAFE,
-            'deposit_date'=>null ,
-            'drawl_bank_id'=>null ,
-            'account_type'=>null ,
-            'account_number'=>null ,
-            'account_balance'=>null ,
-            'expected_collection_date'=>null ,
-            'clearance_days'=>null
-        ]);
+        $moneyReceived = DB::transaction(function () use ($moneyReceived) {
+            $moneyReceived = LockedRow::reread($moneyReceived);
+            if (!$moneyReceived->cheque || $moneyReceived->cheque->status !== Cheque::UNDER_COLLECTION) {
+                return null;
+            }
+            $moneyReceived->cheque->update([
+                'status'=>Cheque::IN_SAFE,
+                'deposit_date'=>null ,
+                'drawl_bank_id'=>null ,
+                'account_type'=>null ,
+                'account_number'=>null ,
+                'account_balance'=>null ,
+                'expected_collection_date'=>null ,
+                'clearance_days'=>null
+            ]);
+
+            return $moneyReceived;
+        });
+        if (!$moneyReceived) {
+            return $this->chequeStatusAlreadyChanged($request);
+        }
         
         if ($hasOdooIntegration && !$isOpeningBalance) {
             foreach ($moneyReceived->settlements as $settlement) {
@@ -911,17 +1013,27 @@ class MoneyReceivedController
     }
     public function sendToSafeAsRejected(Company $company, Request $request, MoneyReceived $moneyReceived)
     {
-        
-        $moneyReceived->cheque->update([
-            'status'=>Cheque::REJECTED,
-            'deposit_date'=>null ,
-            'drawl_bank_id'=>null ,
-            'account_type'=>null ,
-            'account_number'=>null ,
-            'account_balance'=>null ,
-            'expected_collection_date'=>null ,
-            'clearance_days'=>null
-        ]);
+        $changed = DB::transaction(function () use ($moneyReceived) {
+            $moneyReceived = LockedRow::reread($moneyReceived);
+            if (!$moneyReceived->cheque || $moneyReceived->cheque->status !== Cheque::UNDER_COLLECTION) {
+                return false;
+            }
+            $moneyReceived->cheque->update([
+                'status'=>Cheque::REJECTED,
+                'deposit_date'=>null ,
+                'drawl_bank_id'=>null ,
+                'account_type'=>null ,
+                'account_number'=>null ,
+                'account_balance'=>null ,
+                'expected_collection_date'=>null ,
+                'clearance_days'=>null
+            ]);
+
+            return true;
+        });
+        if (!$changed) {
+            return $this->chequeStatusAlreadyChanged($request);
+        }
         
         return redirect()->route('view.money.receive', ['company'=>$company->id,'active'=>MoneyReceived::CHEQUE_REJECTED])->with('success', __('Cheque Is Returned To Safe'));
         

@@ -23,6 +23,7 @@ use App\Models\PurchaseOrder;
 use App\Models\SupplierInvoice;
 use App\Services\Api\OdooPayment;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
@@ -665,6 +666,22 @@ class MoneyPaymentController
         }
         return $branch->id ;
     }
+    /**
+     * * مودال «تم الدفع» بيبعت بـ ajax و بيعرض res.msg و بعدين يروح لـ res.pageLink
+     */
+    private function chequeAlreadyPaidAnswer(Company $company, Request $request, string $message)
+    {
+        if ($request->ajax()) {
+            return response()->json([
+                'status'=>false ,
+                'msg'=>$message,
+                'pageLink'=>route('view.money.payment', ['company'=>$company->id,'active'=>MoneyPayment::PAYABLE_CHEQUE])
+            ]);
+        }
+
+        return redirect()->route('view.money.payment', ['company'=>$company->id,'active'=>MoneyPayment::PAYABLE_CHEQUE])->with('fail', $message);
+    }
+
     public function markChequesAsPaid(Company $company, MarkChequeAsPaidRequest $request)
     {
     
@@ -680,12 +697,21 @@ class MoneyPaymentController
         $data = $request->only(['actual_payment_date']);
         $actualPaymentDate = Carbon::make($request->get('actual_payment_date'))->format('Y-m-d');
         $data['status'] = PayableCheque::PAID;
+        /**
+         * * شيك اتعلّم مدفوع من تاب تاني : الطلب ده كان بيغيّر تاريخ الدفع و الحركة
+         * * و يبعت الدفع لأودو تاني . الدفعة كلها بتترفض قبل ما يتكتب اي حاجة
+         */
+        $paidNumbers = PayableCheque::whereIn('money_payment_id', $moneyPaymentIds)->whereHas('moneyPayment', fn ($query) => $query->where('company_id', $company->id))->where('status', PayableCheque::PAID)->pluck('cheque_number')->all();
+        if ($paidNumbers !== []) {
+            return $this->chequeAlreadyPaidAnswer($company, $request, __('These cheques are already marked as paid: :numbers. Nothing was saved.', ['numbers' => implode(', ', $paidNumbers)]));
+        }
+        $savedCount = 0;
         
         foreach ($moneyPaymentIds as $moneyPaymentId) {
             /**
              * @var MoneyPayment $moneyPayment
              */
-            $moneyPayment = MoneyPayment::find($moneyPaymentId) ;
+            $moneyPayment = MoneyPayment::where('company_id', $company->id)->findOrFail($moneyPaymentId) ;
             $currentPaidAmount = $moneyPayment->getAmount();
             $balancesResultJsonResponse = ((new MoneyReceivedController())->updateNetBalanceBasedOnAccountNumber($request, $company, $moneyPayment->getPayableChequeAccountType(), $moneyPayment->getPayableChequeAccountNumber(), $moneyPayment->getPayableChequePaymentBankId(), $actualPaymentDate));
             $balance = $balancesResultJsonResponse->getData()->balance;
@@ -720,7 +746,11 @@ class MoneyPaymentController
              * * ومش بيكتب اي حاجة.
              */
             try {
-                DB::transaction(function () use ($moneyPayment, $data, $hasOdooIntegration, $company, $actualPaymentDate) {
+                $alreadyPaid = DB::transaction(function () use ($moneyPayment, $data, $hasOdooIntegration, $company, $actualPaymentDate) {
+                    $moneyPayment = LockedRow::reread($moneyPayment);
+                    if (!$moneyPayment->payableCheque->isPending()) {
+                        return true;
+                    }
                     $moneyPayment->payableCheque->update($data);
                     $currentStatement = $moneyPayment->getCurrentStatement();
 
@@ -735,6 +765,8 @@ class MoneyPaymentController
                     if ($currentStatement) {
                         $currentStatement->handleFullDateAfterDateEdit(Carbon::make($data['actual_payment_date'])->format('Y-m-d'), $currentStatement->debit, $currentStatement->credit);
                     }
+
+                    return false;
                 });
             } catch (\Throwable $e) {
                 $message = __('Error While Connecting With Odoo').' : '.$e->getMessage();
@@ -749,6 +781,11 @@ class MoneyPaymentController
                 return redirect()->route('view.money.payment', ['company'=>$company->id,'active'=>MoneyPayment::PAYABLE_CHEQUE])
                     ->with('fail', $message);
             }
+            if ($alreadyPaid) {
+                // Paid by another tab after the check above. The cheques before it in this batch are already saved.
+                return $this->chequeAlreadyPaidAnswer($company, $request, __('Cheque :number was not saved because its status has already changed. Cheques saved before it: :count. Refresh the page to see the current status.', ['number' => $moneyPayment->payableCheque->cheque_number, 'count' => $savedCount]));
+            }
+            $savedCount++;
 
         }
         if ($request->ajax()) {

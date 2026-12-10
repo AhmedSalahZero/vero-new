@@ -7,6 +7,7 @@ use App\Models\FinancialInstitutionAccount;
 use App\Models\LetterOfGuaranteeIssuance;
 use App\Models\LgRenewalDateHistory;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -33,7 +34,7 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 	 * * حذف الخطاب بينادي destroy جوه الـ transaction بتاعته ، فبيدخل فيها
 	 */
 	public function store(StoreLgRenewalDateRequest $request, Company $company, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance){
-		return OdooSync::transaction(fn () => $this->storeWithinTransaction($request, $company, $letterOfGuaranteeIssuance));
+		return OdooSync::transaction(fn () => $this->storeWithinTransaction($request, $company, LockedRow::reread($letterOfGuaranteeIssuance)));
 	}
 	protected function storeWithinTransaction(StoreLgRenewalDateRequest $request, Company $company, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance){
 
@@ -45,6 +46,14 @@ class LetterOfGuaranteeIssuanceRenewalDateController
 		$day = $date[1];
 		$year = $date[2];
 		$renewalDate = $year.'-'.$month.'-'.$day ;
+		/**
+		 * * الفورم بيبعت تاريخ الانتهاء اللي كان ظاهر وقت ما الصفحة اتفتحت ، فتاب قديم
+		 * * كان بيعدّي الـ validation و يجدد تاني و ياخد الرسوم و العمولة مرتين .
+		 * * هنا بنقارن بالتاريخ اللي في الخطاب نفسه بعد القفل
+		 */
+		if ($expiryDate && Carbon::make($renewalDate)->lessThanOrEqualTo(Carbon::make($expiryDate))) {
+			return redirect()->route('letter.of.issuance.renewal.date',['company'=>$company->id,'letterOfGuaranteeIssuance'=>$letterOfGuaranteeIssuance->id])->with('fail', __('This letter of guarantee is already renewed to this date or a later one.'));
+		}
 		$financialInstitution = $letterOfGuaranteeIssuance->financialInstitutionBank;
 		$lgType = $letterOfGuaranteeIssuance->getLgType();
 		$transactionName = $letterOfGuaranteeIssuance->getTransactionName();

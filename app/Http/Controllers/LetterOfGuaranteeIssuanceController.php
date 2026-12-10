@@ -22,8 +22,10 @@ use App\Models\PurchaseOrder;
 use App\Models\TimeOfDeposit;
 use App\Services\Api\LetterOfGuaranteeService;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 
@@ -380,8 +382,26 @@ class LetterOfGuaranteeIssuanceController
     public function backToRunningStatus(Company $company, Request $request, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance, string $source)
     {
         return OdooSync::transaction(function () use ($company, $request, $letterOfGuaranteeIssuance, $source) {
+            $letterOfGuaranteeIssuance = LockedRow::reread($letterOfGuaranteeIssuance);
+            if (! $letterOfGuaranteeIssuance->isCancelled()) {
+                return $this->redirectToIssuances($company, $letterOfGuaranteeIssuance)->with('fail', __('This letter of guarantee is already running.'));
+            }
+
             return $this->backToRunningStatusWithinTransaction($company, $request, $letterOfGuaranteeIssuance, $source);
         });
+    }
+
+    /**
+     * * دوستين على الالغاء او الرجوع لـ running بيبعتوا طلبين : التاني بيستنى القفل
+     * * (LockedRow) لحد ما الاول يخلص ، و بعدين بيشوف الحالة الجديدة و بيترفض
+     * * (3S في cashvero ، 27-11-2026 : الغطاء النقدي رجع مرتين)
+     */
+    protected function redirectToIssuances(Company $company, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance): RedirectResponse
+    {
+        return redirect()->route('view.letter.of.guarantee.issuance', [
+            'company' => $company->id,
+            'active' => $letterOfGuaranteeIssuance->getLgType(),
+        ]);
     }
 
     protected function backToRunningStatusWithinTransaction(Company $company, Request $request, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance, string $source)
@@ -470,6 +490,12 @@ class LetterOfGuaranteeIssuanceController
     public function cancel(Company $company, Request $request, LetterOfGuaranteeIssuance $letterOfGuaranteeIssuance, string $source)
     {
         return OdooSync::transaction(function () use ($company, $request, $letterOfGuaranteeIssuance, $source) {
+            // الحالة بس : الخطاب المنتهي لسه 'running' في الجدول و ينفع يتلغي
+            $letterOfGuaranteeIssuance = LockedRow::reread($letterOfGuaranteeIssuance);
+            if ($letterOfGuaranteeIssuance->isCancelled()) {
+                return $this->redirectToIssuances($company, $letterOfGuaranteeIssuance)->with('fail', __('This letter of guarantee is already cancelled.'));
+            }
+
             return $this->cancelWithinTransaction($company, $request, $letterOfGuaranteeIssuance, $source);
         });
     }

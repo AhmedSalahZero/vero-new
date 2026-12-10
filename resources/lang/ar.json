@@ -1457,5 +1457,14 @@
     "Choose a bank for every interest revenue account.": "اختر البنك لكل حساب إيراد فوائد.",
     "Account :account at :bank has no Odoo journal. In Odoo, make its Odoo Code the default account of a bank journal, then save the account again from the account edit page.": "الحساب :account في :bank ليس له دفتر يومية في أودو. اجعل Odoo Code الخاص به الحساب الافتراضي لدفتر يومية بنكي في أودو، ثم احفظ الحساب مرة أخرى من صفحة تعديل الحساب.",
     "Select Bank": "اختر البنك",
-    "Overdue by :days day|Overdue by :days days": "متأخر :days يوم|متأخر يومًا واحدًا|متأخر يومين|متأخر :days أيام|متأخر :days يومًا|متأخر :days يوم"
+    "Overdue by :days day|Overdue by :days days": "متأخر :days يوم|متأخر يومًا واحدًا|متأخر يومين|متأخر :days أيام|متأخر :days يومًا|متأخر :days يوم",
+    "This letter of guarantee is already cancelled.": "تم إلغاء خطاب الضمان هذا بالفعل.",
+    "This letter of guarantee is already running.": "خطاب الضمان هذا ساري بالفعل.",
+    "This letter of guarantee is already renewed to this date or a later one.": "تم تجديد خطاب الضمان بالفعل حتى هذا التاريخ أو تاريخ لاحق.",
+    "The status of this cheque has already changed. Refresh the page to see its current status.": "تم تغيير حالة هذا الشيك بالفعل. يرجى تحديث الصفحة لعرض حالته الحالية.",
+    "These cheques are already collected: :numbers. Nothing was saved.": "الشيكات التالية تم تحصيلها بالفعل: :numbers. لم يتم حفظ أي تغيير.",
+    "These cheques are already marked as paid: :numbers. Nothing was saved.": "الشيكات التالية مسجلة كمدفوعة بالفعل: :numbers. لم يتم حفظ أي تغيير.",
+    "This letter of credit is already running.": "الاعتماد المستندي ساري بالفعل.",
+    "Some of the selected cheques were not found. Refresh the page and select them again.": "تعذر العثور على بعض الشيكات المحددة. يرجى تحديث الصفحة وتحديدها مرة أخرى.",
+    "Cheque :number was not saved because its status has already changed. Cheques saved before it: :count. Refresh the page to see the current status.": "لم يتم حفظ الشيك رقم :number لأن حالته تغيرت بالفعل. عدد الشيكات التي تم حفظها قبله: :count. يرجى تحديث الصفحة لعرض الحالة الحالية."
 }
