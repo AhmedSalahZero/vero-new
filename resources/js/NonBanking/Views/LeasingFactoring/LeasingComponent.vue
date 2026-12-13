@@ -5,6 +5,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { computed, onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useNewLoanFundingCalculator } from '../../composables/useNewLoanFundingCalculator'
 import { useTableExpender } from '../../composables/useTableExpender'
@@ -130,7 +131,7 @@ const submitForm = (e) => {
       },
     })
     .then((response) => {
-      disableSubmitBtn.value = false
+      // the buttons stay disabled until the page reloads: a new row has no id on this page yet
       Swal.fire({
         icon: 'success',
         title: 'Success',
@@ -138,7 +139,6 @@ const submitForm = (e) => {
         draggable: true,
         timer: 2000,
       }).then((res) => {
-        disableSubmitBtn.value = false
         window.location.href = response.data.redirectTo
       })
     })
@@ -154,6 +154,7 @@ const submitForm = (e) => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })
@@ -187,7 +188,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Leasing Revenue Stream
               </h3>
             </div>
@@ -212,7 +213,7 @@ onMounted(() => {
         <div
           v-show="showAndHide.leasingRevenueStreamBreakdown"
           class="row mt-4">
-          <div class="col-md-12">
+          <div class="col-md-12 overflow-scroll">
             <table class="table">
               <thead>
                 <tr>
@@ -499,7 +500,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Leasing Revenue Projection By Category [you can use the three dots to repeat within
                 the same year]
               </h3>
@@ -784,7 +785,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Administration Fees Rate & ECL Rate
               </h3>
             </div>
@@ -914,7 +915,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Leasing New Portfolio Funding Structure
               </h3>
             </div>

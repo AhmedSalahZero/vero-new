@@ -378,7 +378,7 @@ use App\Models\NonBankingService\Study;
                                                             <div class="form-group">
                                                                 <label for="name{{ $model->id }}" class="col-form-label">{{ __('New Name') }}</label>
 
-                                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}">
+                                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}" required>
                                                             </div>
 
                                                         </div>
@@ -548,7 +548,7 @@ use App\Models\NonBankingService\Study;
                                                             <div class="form-group">
                                                                 <label for="name{{ $model->id }}" class="col-form-label">{{ __('New Name') }}</label>
 
-                                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}">
+                                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}" required>
                                                             </div>
 
                                                         </div>
@@ -710,7 +710,7 @@ use App\Models\NonBankingService\Study;
                                             <div class="form-group">
                                                 <label for="name{{ $model->id }}" class="col-form-label">{{ __('New Name') }}</label>
 
-                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}">
+                                                <input type="text" name="name" class="form-control" id="name{{ $model->id }}" required>
                                             </div>
 
                                         </div>

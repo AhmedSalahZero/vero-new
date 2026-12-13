@@ -9,6 +9,7 @@ import Select from 'primevue/select';
 import SplitButton from 'primevue/splitbutton';
 import Swal from 'sweetalert2';
 import { ref } from 'vue';
+import Helper from '../../../../Helpers/Helper';
 import Label from '../../../../components/Form/Label.vue';
 import { useProperty } from '../../../composables/useProperty';
 import type { Property } from '../../../stores/propertyStore';
@@ -134,7 +135,7 @@ const addVariableInstallmentRow = (property: Property) => {
 }
 const addNewRegularInstallmentRow = (property: Property) => {
 	//	console.log('d', window.emptyRows.regular_installments_amounts)
-	property.dueInstallment.regular_installments_amounts.push(...window.emptyRows.regular_installments_amounts)
+	property.dueInstallment.regular_installments_amounts.push(...Helper.copyRow(window.emptyRows.regular_installments_amounts))
 }
 const deleteRegularInstallmentRow = (property: Property, index: number) => {
 	property.dueInstallment.regular_installments_amounts.splice(index, 1)

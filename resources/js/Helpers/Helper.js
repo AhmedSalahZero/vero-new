@@ -1,4 +1,8 @@
 export default {
+	// a new row of its own: { ...row } keeps the lists inside shared, so typing in one new row filled the others
+	copyRow(row) {
+		return JSON.parse(JSON.stringify(row))
+	},
 	// monthly => Monthly
 	capitalize(string) {
 		return string.charAt(0).toUpperCase() + string.slice(1)

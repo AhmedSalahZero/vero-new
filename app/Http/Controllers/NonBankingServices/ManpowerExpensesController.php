@@ -72,7 +72,7 @@ class ManpowerExpensesController extends Controller
 	
 	
 	public function storeDepartmentPositions(Company $company , Request $request,Study $study){
-		$study->saveManpowerForm($request);
+		$study->saveAllOrNothing(fn () => $study->saveManpowerForm($request));
 		if($request->get('submit_button') == 'save'){
 			return response()->json([
 				'redirectTo'=>route('view.manpower.for.non.banking',['company'=>$company->id,'study'=>$study->id])

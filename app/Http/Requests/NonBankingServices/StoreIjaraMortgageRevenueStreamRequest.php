@@ -2,11 +2,18 @@
 
 namespace App\Http\Requests\NonBankingServices;
 
+use App\Models\NonBankingService\IjaraMortgageBreakdown;
+use App\Rules\TenorMustBeFilledRule;
 use App\Rules\TotalBreakdownMustBeHundredRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreIjaraMortgageRevenueStreamRequest extends FormRequest
 {
+	use SavesEmptyNumbersAsZero, IgnoresUntouchedRows;
+
+	// one clear message at a time
+	protected $stopOnFirstFailure = true;
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -34,13 +41,19 @@ class StoreIjaraMortgageRevenueStreamRequest extends FormRequest
 				$rows[$index]['grace_period'] = 0;
 			}
 		}
+		$rows = $this->withoutUntouchedRows(
+			$this->emptyNumbersAsZero($rows),
+			IjaraMortgageBreakdown::getRow(null, []),
+			$this->input('ijaraMortgageRevenueProjectionByCategory.ijara_mortgage_transactions_projections'),
+		);
 		$this->merge(['ijaraMortgageBreakdowns' => $hasSubItems ? array_merge((array) $this->input('ijaraMortgageBreakdowns'), ['sub_items' => $rows]) : $rows]);
 	}
 
     public function rules()
     {
           return [
-            'total_must_be_hundred'=>[new TotalBreakdownMustBeHundredRule('ijaraMortgageBreakdowns')]
+            'tenor'=>[new TenorMustBeFilledRule('ijaraMortgageBreakdowns')],
+            'total_must_be_hundred'=>[new TotalBreakdownMustBeHundredRule('ijaraMortgageBreakdowns', 'ijaraMortgageRevenueProjectionByCategory.ijara_mortgage_transactions_projections')]
         ];
     }
 }

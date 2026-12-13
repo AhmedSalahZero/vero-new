@@ -7,6 +7,7 @@ import Swal from 'sweetalert2'
 import { computed, onMounted, ref } from 'vue'
 import Loading from '../../../components/Common/Loading.vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useTableExpender } from '../../composables/useTableExpender'
 import Label from '../../../components/Form/Label.vue'
 // properties
@@ -140,6 +141,7 @@ const submitForm = (e: Event) => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

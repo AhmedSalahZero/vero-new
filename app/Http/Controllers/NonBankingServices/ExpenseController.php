@@ -116,7 +116,7 @@ class ExpenseController extends Controller
 		$expenseNames = ExpenseName::where('expense_type',$expenseType)->where('company_id',$company->id)->get();
 		return view('non_banking_services.expense-structure.form', array_merge(['inEditMode'=>true],$this->getViewVars($company,$expenseType,$expenseNames)));
 	}
-	public function update(Request $request , Company $company , string $expenseType){
+	public function update(StoreExpenseNamesRequest $request , Company $company , string $expenseType){
 			$oldIdsFromDatabase = $company->expenseNamesFor($expenseType,$company->id)->pluck('id')->toArray();
 		$additionalData = [
 			'expense_type'=>$request->get('expense_type'),

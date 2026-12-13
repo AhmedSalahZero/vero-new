@@ -11,6 +11,7 @@ import RadioButton from 'primevue/radiobutton'
 import Select from 'primevue/select'
 import Swal from 'sweetalert2'
 import { computed, onMounted, ref } from 'vue'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import Loading from '../../../components/Common/Loading.vue'
 import Label from '../../../components/Form/Label.vue'
 
@@ -248,6 +249,7 @@ const submitForm = (e: Event) => {
 // 	return `${monthNames[dateObj.month]} ${dateObj.year}`
 // }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

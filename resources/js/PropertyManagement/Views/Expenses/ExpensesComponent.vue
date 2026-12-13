@@ -2117,6 +2117,7 @@ import IncreaseRateModal from '../../Views/Expenses/modals/IncreaseRateModal.vue
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 
 import Label from '../../../components/Form/Label.vue'
 // import TextInput from "../Form/TextInput.vue";
@@ -2242,13 +2243,14 @@ const getModelData = () => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })
 
 const addNewItem = (type) => {
 	const emptyRow = model.value[type].empty_row
-	return model.value[type].sub_items.push({ ...emptyRow })
+	return model.value[type].sub_items.push(Helper.copyRow(emptyRow))
 }
 const deleteRepeaterRow = (index, type) => {
 	model.value[type].sub_items.splice(index, 1)

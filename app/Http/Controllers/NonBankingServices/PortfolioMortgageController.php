@@ -118,6 +118,11 @@ protected function getPortfolioMortgageDurations():array
 	
     public function store(Company $company, StorePortfolioMortgageRevenueStreamRequest $request, Study $study)
     {
+        return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+    }
+
+    protected function savePage(Company $company, StorePortfolioMortgageRevenueStreamRequest $request, Study $study)
+    {
         $study->storeRelationsWithNoRepeater($request, $company);
         $study->storeRepeaterRelations($request, $this->getRepeaterRelations(), $company);
     

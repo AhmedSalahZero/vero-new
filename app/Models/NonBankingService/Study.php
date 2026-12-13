@@ -627,6 +627,13 @@ class Study extends Model
         return $this->getIndexDateFromString($this->getStudyEndDate());
         // return  $studyEndDateAsString ? $datesAsStringAndIndex[$studyEndDateAsString] : null;
     }
+    /** a study that was shortened keeps the inputs of its old months, for when it is made longer again */
+    public function onlyMonthsToStudyEnd(?array $series): array
+    {
+        $studyEndDateAsIndex = $this->getStudyEndDateAsIndex();
+
+        return array_filter($series ?? [], fn (int $monthIndex) => $monthIndex <= $studyEndDateAsIndex, ARRAY_FILTER_USE_KEY);
+    }
     public function getStudyEndDateFormatted()
     {
     
@@ -1728,8 +1735,10 @@ class Study extends Model
                  * * One Time Expense
                 */
                 if ($tableId == 'one_time_expense') {
-                    $startDateAsIndex = $tableDataArr['start_date'] ;
-                    $amountBeforeVat = $tableDataArr['amount'] ;
+                    // a month after the end of a shortened study is kept in the row and counts nothing
+                    $isInStudy = $tableDataArr['start_date'] <= $studyExtendedEndDateAsIndex;
+                    $startDateAsIndex = $isInStudy ? $tableDataArr['start_date'] : $studyExtendedEndDateAsIndex ;
+                    $amountBeforeVat = $isInStudy ? $tableDataArr['amount'] : 0 ;
                     $withholdAmount = $tableDataArr['withhold_tax_rate'] / 100 * $amountBeforeVat ;
                     $amortizationMonths = $tableDataArr['amortization_months']??12 ;
                     $oneTimeExpenses = $oneTimeExpenseEquation->calculate($amountBeforeVat, $amortizationMonths, $startDateAsIndex, $isDeductible, $vatRate);
@@ -1946,22 +1955,29 @@ class Study extends Model
         $bankMarginRatesPerMonths = $isMonthlyStudy ? $bankMarginRatesPerYears : $this->convertYearlyArrayToMonthly($bankMarginRatesPerYears, $operationDurationPerYearFromIndexes);
         $cbeLendingRatesPerMonths =$isMonthlyStudy ? $baseRatePerYear: $this->convertYearlyArrayToMonthly($baseRatePerYear, $operationDurationPerYearFromIndexes);
         $portfolioLoanFundingRatesPerMonths = $isMonthlyStudy ? $portfolioLoanFundingRatesPerYear :  $this->convertYearlyArrayToMonthly($portfolioLoanFundingRatesPerYear, $operationDurationPerYearFromIndexes);
+        $hasPortfolioFundingRates = (bool) $eclAndNewPortfolioFundingRate;
         $eclAndNewPortfolioFundingRate = null ;
+        // the admin fees are calculated on the total of all rows, so they need the months of all rows
+        $occurrenceDates = HArr::onlyKeysWithValues($this->getPortfolioMortgageTotalLoanAmounts());
         $totalMonthlyLoanAmounts = [];
         $totalPortfolioMonthlyLoanAmounts = [];
         $totalInterests = [];
         $totalBankInterests = [];
         $totalSchedulePayments = [];
         $totalBankSchedulePayments = [];
+        if ($hasPortfolioFundingRates && $this->portfolioMortgageRevenueProjectionByCategories->isEmpty()) {
+            // the last row was deleted: its admin fees and bank loan go with it
+            $this->storeAdminFeesAndFundingStructureFor($request, $revenueStreamType);
+        }
         foreach ($this->portfolioMortgageRevenueProjectionByCategories as $portfolioMortgageRevenueProjectionByCategory) {
             $revenueStreamCategoryId = $portfolioMortgageRevenueProjectionByCategory->getCategoryId();
             
             
             $portfolioMortgageCategoryId = $portfolioMortgageRevenueProjectionByCategory->id;
             $tenor = $portfolioMortgageRevenueProjectionByCategory['portfolio_mortgage_duration'];
-            $portfolioMortgageTransactionAmountsPerYears = $portfolioMortgageRevenueProjectionByCategory['portfolio_mortgage_transactions_projections'];
+            $portfolioMortgageTransactionAmountsPerYears = $this->onlyMonthsToStudyEnd($portfolioMortgageRevenueProjectionByCategory['portfolio_mortgage_transactions_projections']);
             $marginRate = $portfolioMortgageRevenueProjectionByCategory['margin_rate'];
-            $monthlyStudyOccurrenceDates = HArr::onlyKeysWithValues($portfolioMortgageRevenueProjectionByCategory['portfolio_mortgage_transactions_projections']??[]);
+            $monthlyStudyOccurrenceDates = HArr::onlyKeysWithValues($portfolioMortgageTransactionAmountsPerYears);
             $monthlyStudyOccurrenceDates = [$monthlyStudyOccurrenceDates];
             $frequencyPerYear = $portfolioMortgageRevenueProjectionByCategory['frequency_per_year']??[];
             $startFromPerYear = $portfolioMortgageRevenueProjectionByCategory['start_from']??[];
@@ -1990,7 +2006,6 @@ class Study extends Model
             foreach ($portfolioPresentValueResult['statement']??[] as $monthIndex => $portfolioMonthlyLoanArr) {
                 $bankMonthlyLoanAmounts[$monthIndex] = $portfolioMonthlyLoanArr['bank_loan_amount']??0;
             }
-            $occurrenceDates = HArr::onlyLastValuesInMultiArr($portfolioPresentValueResult['occurrence_dates']);
             $currentResult = $this->storeAdminFeesAndFundingStructureFor($request, Study::PORTFOLIO_MORTGAGE, $bankMonthlyLoanAmounts, $occurrenceDates);
             $currentMonthlyLoanFundingValues = $currentResult['monthly_new_loans_funding_values'];
             $eclAndNewPortfolioFundingRate = $currentResult['eclAndNewPortfolioFundingRate'];
@@ -2820,6 +2835,22 @@ class Study extends Model
         return $this->getStudyDurationPerMonth($datesAsStringAndIndex, $datesIndexWithYearIndex, $yearIndexWithYear, $dateIndexWithDate, $dateWithMonthNumber, false);
         
     }
+    /** how many times a save starts again when another user's save holds the same tables */
+    public const SAVE_ATTEMPTS = 5;
+
+    /**
+     * Saves a page of the study with its whole calculation, or nothing at all. The study row is locked, so two saves of the
+     * same study run one after the other and the second one sees what the first one wrote.
+     */
+    public function saveAllOrNothing(\Closure $save)
+    {
+        return DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->transaction(function () use ($save) {
+            DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('studies')->where('id', $this->id)->lockForUpdate()->first(['id']);
+            $this->refresh();
+
+            return $save();
+        }, self::SAVE_ATTEMPTS);
+    }
     public function updateExpensesPercentageAndCostPerUnitsOfSales(bool $isSensitivity = false)
     {
         $this->recalculateExpenses('Study', $this->id, 'Expense', ['percentage_of_sales','cost_per_unit'], $isSensitivity);
@@ -3027,7 +3058,7 @@ class Study extends Model
             $currentMarginRate = $directFactoringBreakdown->getMarginRate();
             $category = $directFactoringBreakdown->getCategory();
 
-            $directFactoringAmounts = $this->isMonthlyStudy() ? $amountAsPayload :  $this->convertYearToMonthIndexesAndDivideBySumMonths($amountAsPayload);
+            $directFactoringAmounts = $this->isMonthlyStudy() ? $this->onlyMonthsToStudyEnd($amountAsPayload) :  $this->convertYearToMonthIndexesAndDivideBySumMonths($amountAsPayload);
             $baseRates = $this->isMonthlyStudy() ? $baseRates : $this->convertYearToMonthIndexes($baseRates);
             $currentBeginningBalance = 0 ;
             $currentDirectFactoringBankBeginningBalance= 0 ;
@@ -3218,7 +3249,7 @@ class Study extends Model
     {
         $result = [];
         foreach ($this->portfolioMortgageRevenueProjectionByCategories as $portfolioMortgageRevenueProjectionByCategory) {
-            $currentRow = (array)$portfolioMortgageRevenueProjectionByCategory->portfolio_mortgage_transactions_projections;
+            $currentRow = $this->onlyMonthsToStudyEnd($portfolioMortgageRevenueProjectionByCategory->portfolio_mortgage_transactions_projections);
             foreach ($currentRow as $dateOrYearIndex => $value) {
                 $result[$dateOrYearIndex] = isset($result[$dateOrYearIndex]) ? $result[$dateOrYearIndex] + $value : $value;
             }
@@ -3250,11 +3281,12 @@ class Study extends Model
     public function getLoanAmountForAdminFeesForRevenueStreamType(string $revenueStreamType):array
     {
         $this->refresh();
+        // amounts without a row have no loan, so they have no admin fees
         return [
             self::LEASING=>$this->sumLeasingLoanAmounts(),
-            self::REVERSE_FACTORING=>$this->reverseFactoringRevenueProjectionByCategory ? $this->reverseFactoringRevenueProjectionByCategory->getReverseFactoringTransactionProjection() : [],
-            self::IJARA=>$this->ijaraMortgageRevenueProjectionByCategory ? $this->ijaraMortgageRevenueProjectionByCategory->getIjaraMortgageTransactionProjection() : [],
-            self::DIRECT_FACTORING=>$this->directFactoringRevenueProjectionByCategory ? $this->directFactoringRevenueProjectionByCategory->getDirectFactoringTransactionProjection() : [],
+            self::REVERSE_FACTORING=>$this->reverseFactoringRevenueProjectionByCategory && $this->reverseFactoringBreakdowns->count() ? $this->reverseFactoringRevenueProjectionByCategory->getReverseFactoringTransactionProjection() : [],
+            self::IJARA=>$this->ijaraMortgageRevenueProjectionByCategory && $this->ijaraMortgageBreakdowns->count() ? $this->ijaraMortgageRevenueProjectionByCategory->getIjaraMortgageTransactionProjection() : [],
+            self::DIRECT_FACTORING=>$this->directFactoringRevenueProjectionByCategory && $this->directFactoringBreakdowns->count() ? $this->directFactoringRevenueProjectionByCategory->getDirectFactoringTransactionProjection() : [],
             self::PORTFOLIO_MORTGAGE => $this->portfolioMortgageRevenueProjectionByCategories->count() ? $this->getPortfolioMortgageTotalLoanAmounts() : [],
             self::MICROFINANCE => $this->microfinanceProductSalesProjects->count() ? $this->getTotalMicrofinanceMonthlyLoanAmounts() : [],
             self::CONSUMER_FINANCE => $this->consumerfinanceProductSalesProjects->count() ? $this->getTotalConsumerfinanceMonthlyLoanAmounts() : [],
@@ -3833,6 +3865,18 @@ class Study extends Model
         $dateIndexWithDate = $this->getDateIndexWithDate();
         return $dateIndexWithDate[$dateAsIndex];
     }
+    /** counted from the study start: the dates of a study that was shortened have no month after its new end */
+    public function getMonthFromStudyStart(int $dateAsIndex): string
+    {
+        return Carbon::make($this->getStudyStartDate())->addMonthsNoOverflow($dateAsIndex)->format('Y-m-d');
+    }
+    public function getMonthIndexFromStudyStart(string $date): int
+    {
+        $start = Carbon::make($this->getStudyStartDate());
+        $month = Carbon::make($date);
+
+        return ($month->year - $start->year) * 12 + $month->month - $start->month;
+    }
     public function getYearIndexFromDateIndex(int $dateAsIndex)
     {
         $datesAndIndexesHelpers = $this->getDatesIndexesHelper();
@@ -3991,6 +4035,28 @@ class Study extends Model
             'eclAndNewPortfolioFundingRate'=>$eclAndNewPortfolioFundingRate
         ];
           
+    }
+    /**
+     * The admin fees and the bank funding (MTL loans, ODA withdrawals) of the microfinance or the consumer finance products,
+     * month by month: the monthly loans of each funding type × its borrowing rate.
+     */
+    public function storeProductsAdminFeesAndFunding(Request $request, string $revenueStreamType): void
+    {
+        $products = $revenueStreamType === self::MICROFINANCE ? $this->microfinanceProductSalesProjects : $this->consumerfinanceProductSalesProjects;
+        $borrowingRates = $request->input('new_loans_funding_rates');
+        if (is_null($borrowingRates)) {
+            $saved = $this->getEclAndNewPortfolioFundingRatesForStreamType($revenueStreamType);
+            $borrowingRates = array_replace((array) $saved?->new_loans_funding_rates, EclAndNewPortfolioFundingRate::borrowingRates((array) $saved?->equity_funding_rates));
+        }
+        $funding = ['by-mtls' => [], 'by-odas' => []];
+        foreach ($products as $product) {
+            foreach ($product->monthly_loan_amounts ?: [] as $monthIndex => $amount) {
+                $rateIndex = $this->isMonthlyStudy() ? $monthIndex : $this->getYearIndexFromDateIndex($monthIndex);
+                $rate = ($borrowingRates[$product->funded_by][$rateIndex] ?? 0) / 100;
+                $funding[$product->funded_by][$monthIndex] = ($funding[$product->funded_by][$monthIndex] ?? 0) + $amount * $rate;
+            }
+        }
+        $this->storeAdminFeesAndFundingStructureFor($request, $revenueStreamType, [], [], $funding['by-mtls'], $funding['by-odas']);
     }
     /**
      * * مجموع الـ Admin Fees بتاع كل أنواع التمويل (monthly_admin_fees_amounts بتاع كل صف ECL) في total_admin_fees: في الكاش
@@ -5899,7 +5965,7 @@ class Study extends Model
         /////////////////
         $this->microfinanceProductSalesProjects->where('type', $type)->each(function (MicrofinanceProductSalesProject $microfinanceProductSalesProject) use (&$currentTotalCases, &$monthlyLoanAmounts, $totalLoanOfficerCases) {
             $productId = $microfinanceProductSalesProject->microfinance_product_id;
-            foreach ($microfinanceProductSalesProject->monthly_product_mixes?:[] as $dateAsIndex => $mixRate) {
+            foreach ($this->onlyMonthsToStudyEnd($microfinanceProductSalesProject->monthly_product_mixes) as $dateAsIndex => $mixRate) {
                 $mixRate = $mixRate / 100;
                 $currentLoanOfficerCase = $totalLoanOfficerCases[$dateAsIndex]??0;
                 $currentMonthlyAmounts = $microfinanceProductSalesProject->monthly_amounts[$dateAsIndex];
@@ -6293,6 +6359,10 @@ class Study extends Model
             $revenueStreamType = $securitization->revenue_stream_type;
             $disbursementDate = $securitization->disbursement_date;
             $securitizationDate = $securitization->securitization_date;
+            if ($securitizationDate > $this->getStudyEndDateAsIndex()) {
+                // kept for when the study is made longer again
+                continue;
+            }
             $discountRate = $securitization->discount_rate / 100  / 12;
             $collectionRevenueRate = $securitization->collection_revenue_rate / 100;
             $earlySettlementExpenseRate = $securitization->early_settlements_expense_rate / 100;
@@ -6702,7 +6772,7 @@ class Study extends Model
             $consumerfinanceProductSalesProject = $consumerfinanceProductSalesProject->refresh();
             $tenor  = $consumerfinanceProductSalesProject->tenor ;
             $productId  = $consumerfinanceProductSalesProject->{$productColumnName} ;
-            $monthlyPortfolioLoanAmounts  = $consumerfinanceProductSalesProject->monthly_loan_amounts ;
+            $monthlyPortfolioLoanAmounts  = $this->onlyMonthsToStudyEnd($consumerfinanceProductSalesProject->monthly_loan_amounts) ;
             $decreasingRates  = $consumerfinanceProductSalesProject->decrease_rates ;
             $baseRatesPerMonths = [];
             $isMonthlyStudy = $this->isMonthlyStudy();
@@ -7679,6 +7749,11 @@ class Study extends Model
 		$rightOfUseRentAnnualDiscountRate = ($rightOfUseRent['annual_discount_rate']??0)/100/12;
 		foreach($this->newBranchMicrofinanceOpeningProjections as $newBranchMicrofinanceOpeningProjection){
 			$rightOfUseRentStartDateAsIndex = $newBranchMicrofinanceOpeningProjection->getStartDate() ;
+			if ($rightOfUseRentStartDateAsIndex > $studyEndDateAsIndex) {
+				// the branch opens after the end of a study that was shortened
+				$newBranchMicrofinanceOpeningProjection->update(['rent_liability_statement' => [], 'right_of_use_statement' => []]);
+				continue;
+			}
 			$rentEndDateAsIndex = $newBranchMicrofinanceOpeningProjection->getEndDateAsIndex($rightOfUserDuration);
 			$count = $newBranchMicrofinanceOpeningProjection->getCounts();
 			$newBranchesRentAmountArr = $this->getNewBranchesRentAmountFrom($rentEndDateAsIndex,$rightOfUseRentStartDateAsIndex,$count,$rightOfUseRentAmountsWithAnnualIncrease );

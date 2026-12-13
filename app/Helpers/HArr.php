@@ -1152,17 +1152,6 @@ class HArr
         }
         return $retainedEarnings;
     }
-    public static function onlyLastValuesInMultiArr(array $items):array
-    {
-        $months = [];
-        foreach ($items as $key => $itemArr) {
-            foreach ($itemArr as $k1 => $v1) {
-                $months[] = $v1;
-            }
-        }
-        return $months;
-        
-    }
     public static function onlyKeysWithValues(array $items):array
     {
         $result =[];

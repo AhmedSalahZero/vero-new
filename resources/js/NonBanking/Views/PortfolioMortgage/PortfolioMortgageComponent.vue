@@ -5,6 +5,7 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { computed, onMounted, ref, watch } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useNewLoanFundingCalculator } from '../../composables/useNewLoanFundingCalculator'
 import { useTableExpender } from '../../composables/useTableExpender'
@@ -189,7 +190,7 @@ const handleRepeatRight = (items, dateAsIndex, dates) => {
 
 const addNewItem = (type) => {
   const emptyRow = empty_rows.value[type]
-  return model.value[type].push({ ...emptyRow })
+  return model.value[type].push(Helper.copyRow(emptyRow))
 }
 
 const deleteRepeaterRow = (index, type) => {
@@ -305,6 +306,7 @@ const submitForm = (e) => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })
@@ -337,7 +339,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Portfolio Mortgage Revenue Projection - Please Choose Duration
                 <div
                   class="d-inline-flex w-200"
@@ -602,7 +604,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Administration Fees Rate & ECL Rate
               </h3>
             </div>
@@ -730,7 +732,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Factoring New Portfolio Funding Structure
               </h3>
             </div>

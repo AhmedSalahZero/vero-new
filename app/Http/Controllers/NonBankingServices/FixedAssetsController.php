@@ -124,6 +124,11 @@ class FixedAssetsController extends Controller
     }
     public function store(Company $company, StoreFixedAssetsRequest $request, Study $study)
     {
+        return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+    }
+
+    protected function savePage(Company $company, StoreFixedAssetsRequest $request, Study $study)
+    {
         $fixedAssetTypes = [
             'ffe'=>FixedAsset::FFE,
             'per-employee'=>FixedAsset::PER_EMPLOYEE,

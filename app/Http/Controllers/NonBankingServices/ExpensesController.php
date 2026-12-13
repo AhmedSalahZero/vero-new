@@ -4,7 +4,7 @@ namespace App\Http\Controllers\NonBankingServices;
 
 use App\Helpers\HHelpers;
 use App\Http\Controllers\Controller;
-use App\Http\Requests\StoreExpensesRequest;
+use App\Http\Requests\NonBankingServices\StoreExpensesRequest;
 use App\Models\Company;
 use App\Models\NonBankingService\Expense;
 use App\Models\NonBankingService\ExpenseName;
@@ -12,7 +12,6 @@ use App\Models\NonBankingService\Position;
 use App\Models\NonBankingService\Study;
 use App\Traits\NonBankingService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 
 class ExpensesController extends Controller
 {
@@ -95,6 +94,7 @@ class ExpensesController extends Controller
            'model'=>$model,
 		   'submitUrl'=>route('non.banking.store.expenses',['company'=>$company->id,'study'=>$study->id]),
 		   'studyStartDate'=>$study->getStudyStartDate(),
+		   'studyEndDate'=>$study->getStudyEndDate(),
            'expenseCategories'=>$expenseCategoriesFormatted,
 		   'expenseNamesPerCategories'=>$expenseNamesPerCategories,
 		   'revenueCategoriesPerRevenue'=>$revenueCategoriesPerRevenue,
@@ -120,11 +120,13 @@ class ExpensesController extends Controller
     }
   
     
-    public function store(
-        Company $company,
-        StoreExpensesRequest $request,
-        Study $study
-    ) {
+    public function store(Company $company, StoreExpensesRequest $request, Study $study)
+    {
+        return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+    }
+
+    protected function savePage(Company $company, StoreExpensesRequest $request, Study $study)
+    {
 		
         $modelId = $request->get('model_id');
 		$isVuejs = $request->get('is_by_vuejs',false);
@@ -136,8 +138,6 @@ class ExpensesController extends Controller
         $datesAsStringDateIndex = $study->getDatesAsStringAndIndex();
         // $datesAsIndexAndString = array_flip($datesAsStringDateIndex);
         $operationStartDateAsIndex = $datesAsStringDateIndex[$study->getOperationStartDate()];
-        $studyExtendedEndDateAsIndex = Arr::last($datesAsStringDateIndex);
-        $studyEndDateAsIndex = $study->getStudyEndDateAsIndex();
     
         $model = ('\App\Models\\NonBankingService\\'.$modelName)::find($modelId);
         foreach ($expenseTypes as $tableId) {
@@ -146,39 +146,17 @@ class ExpensesController extends Controller
 			$subItems = $isVuejs ?  $request->input($tableId.'.sub_items',[]) : $request->input($tableId,[]);
 		
             foreach ($subItems as $tableDataArr) {
+                if (empty($tableDataArr['expense_name_id'])) {
+                    continue;   // an empty row
+                }
                 $tableDataArr['study_id'] = $study->id;
-				if(isset($tableDataArr['start_date']) && is_array($tableDataArr['start_date'])){ // in case of vuejs
-					$tableDataArr['start_date'] = convertJsDateToDB($tableDataArr['start_date']['year'], $tableDataArr['start_date']['month']);
-				}
-                elseif (isset($tableDataArr['start_date'])  && count(explode('-', $tableDataArr['start_date'])) == 2) {
-                    $tableDataArr['start_date'] = $tableDataArr['start_date'].'-01';
-                }
-				if(isset($tableDataArr['end_date']) && is_array($tableDataArr['end_date'])){ // in case of vuejs
-					$tableDataArr['end_date'] = convertJsDateToDB($tableDataArr['end_date']['year'], $tableDataArr['end_date']['month']);
-				}
-				elseif (isset($tableDataArr['end_date']) &&  count(explode('-', $tableDataArr['end_date'])) == 2) {
-                    $tableDataArr['end_date'] = $tableDataArr['end_date'].'-01';
-                }
-				
+				// a row kept from before the study was shortened keeps its real months
+				$tableDataArr['start_date'] = Expense::monthIndexOfRow($tableDataArr, 'start_date', $study) ?? $operationStartDateAsIndex;
+				$tableDataArr['end_date'] = Expense::monthIndexOfRow($tableDataArr, 'end_date', $study) ?? $operationStartDateAsIndex;
+				unset($tableDataArr['kept_start_date'], $tableDataArr['kept_end_date']);
                 $tableDataArr['expense_type'] = $expenseType;
                 $name = $tableDataArr['expense_name_id']??null;
                     
-                if (isset($tableDataArr['start_date'])) {
-                    $tableDataArr['start_date'] = $datesAsStringDateIndex[$tableDataArr['start_date']];
-                } else {
-                    $tableDataArr['start_date'] = $operationStartDateAsIndex;
-                }
-                if (isset($tableDataArr['end_date'])) {
-                    $tableDataArr['end_date'] = $datesAsStringDateIndex[$tableDataArr['end_date']];
-                } else {
-                    $tableDataArr['end_date'] = $operationStartDateAsIndex;
-                }
-                /**
-                 * * to repeat 2 years inside json
-                 */
-                $loopEndDate = $tableDataArr['end_date'] >=  $studyEndDateAsIndex ? $studyExtendedEndDateAsIndex : $tableDataArr['end_date'];
-                $loopEndDate = $loopEndDate ==  0 ? $studyEndDateAsIndex : $loopEndDate ;
-
                 // $monthsAsIndexes = range(0, $studyEndDateAsIndex) ;
                 $tableDataArr['relation_name']  = $tableId ;
                 $tableDataArr['amount']  = isset($tableDataArr['amount']) ? $tableDataArr['amount'] : 0 ;

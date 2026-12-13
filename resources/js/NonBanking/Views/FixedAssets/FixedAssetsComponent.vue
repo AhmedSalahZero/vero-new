@@ -1623,6 +1623,7 @@ import Loading from '../../../components/Common/Loading.vue'
 import axios from 'axios'
 import { computed, onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 
 import {
   datesInterface,
@@ -1928,6 +1929,7 @@ const getModelData = () => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })
@@ -1944,7 +1946,7 @@ const empty_rows = ref({})
 
 const addNewItem = <K extends keyof typeof model.value>(type: K) => {
   const emptyRow = empty_rows.value[type as keyof typeof empty_rows.value]
-  return model.value[type].push({ ...emptyRow })
+  return model.value[type].push(Helper.copyRow(emptyRow))
 }
 const deleteRepeaterRow = (index, type: keyof typeof model.value) => {
   model.value[type].splice(index, 1)

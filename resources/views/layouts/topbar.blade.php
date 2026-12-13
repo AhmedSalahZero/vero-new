@@ -21,6 +21,63 @@
         <!-- begin:: Header Topbar -->
 
 
+        <style>
+            /* the user and the company take the space the menu leaves: a long name is cut, the page never scrolls sideways */
+            @media (min-width: 1025px) {
+                .kt-header #kt_header_menu_wrapper {
+                    flex: 1 1 0;
+                }
+                .kt-header .kt-header__topbar,
+                .kt-header__topbar-item--user,
+                .kt-header__topbar-item--user > .kt-header__topbar-wrapper,
+                .kt-header__topbar-item--user > .kt-header__topbar-wrapper > div {
+                    min-width: 0;
+                }
+                .kt-header__topbar-item--user .kt-header__topbar-username,
+                .kt-header__topbar-item--user h6 > span {
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+                .kt-header .kt-header__topbar .kt-header__topbar-item.kt-header__topbar-item--user .kt-header__topbar-username {
+                    display: block;
+                }
+                .kt-header__topbar-item--user .kt-header__topbar-icon,
+                .kt-header .kt-header__topbar .kt-header__topbar-item.kt-header__topbar-item--user .kt-header__topbar-days-left {
+                    flex-shrink: 0;
+                }
+                /* the small logo of the scrolled page: its 25% grew with the menu and took the room of the user's name */
+                .kt-header--minimize .kt-header .kt-header__brand-logo-sticky {
+                    width: auto;
+                    height: 45px;
+                }
+            }
+            /* less space between the menu items, for the name and the days left of a trial user */
+            @media (min-width: 1025px) and (max-width: 1600px) {
+                .kt-header #kt_header_menu_wrapper {
+                    margin-left: 15px;
+                }
+                .kt-header #kt_header_menu_wrapper .kt-menu__nav > .kt-menu__item > .kt-menu__link {
+                    padding-left: 5px;
+                    padding-right: 5px;
+                }
+            }
+            @media (min-width: 1025px) and (max-width: 1500px) {
+                .kt-header .kt-header__topbar .kt-header__topbar-item.kt-header__topbar-item--user .kt-header__topbar-welcome {
+                    display: none;
+                }
+                .kt-header .kt-header__topbar .kt-header__topbar-item.kt-header__topbar-item--user .kt-header__topbar-icon {
+                    width: 28px;
+                }
+            }
+            .kt-header__topbar-company {
+                color: white;
+            }
+            /* the scrolled bar is white */
+            .kt-header--minimize .kt-header__topbar-company {
+                color: #74788d;
+            }
+        </style>
         <div class="kt-header__topbar kt-grid__item">
 
 
@@ -173,17 +230,17 @@
                 <div class="d-flex">
                     @endif
                     <span class="kt-header__topbar-welcome">Hi,</span>
-                    <span class="kt-header__topbar-username">{{ $user->name }} </span>
+                    <span class="kt-header__topbar-username" title="{{ $user->name }}">{{ $user->name }} </span>
                     <span class="kt-header__topbar-icon"><b>{{ $first_letter }}</b></span> &nbsp;
                     @php
                     $days = $user->getExpirationDaysLeft();
                     @endphp
                     @if ($user->subscription == 'free_trial')
-                    <span class="kt-header__topbar-username"><b>{{ $days . __(' Days Left') }}</b></span>
+                    <span class="kt-header__topbar-username kt-header__topbar-days-left"><b>{{ $days . __(' Days Left') }}</b></span>
                     @endif
                     @if (isset($company) && !request()->route()->named('home'))
                 </div>
-                <h6><span class="kt-header__topbar text-center" style="color:white;white-space: nowrap;margin-bottom: -20px;">{{ $company->name[lang()] . ' ' . __('Company') }}</span>
+                <h6><span class="kt-header__topbar kt-header__topbar-company text-center" dir="auto" title="{{ $company->name[lang()] . ' ' . __('Company') }}" style="margin-bottom: -20px;display: block;">{{ $company->name[lang()] . ' ' . __('Company') }}</span>
                 </h6>
             </div>
             @endif

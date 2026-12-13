@@ -5,8 +5,10 @@ import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { computed, onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useNewLoanFundingCalculator } from '../../composables/useNewLoanFundingCalculator'
 import { useTableExpender } from '../../composables/useTableExpender'
+import { useTypedBoxes } from '../../composables/useTypedBoxes'
 import Loading from '../../../components/Common/Loading.vue'
 
 // properties
@@ -52,6 +54,14 @@ const loanAmounts = computed(() => {
   //   emits('loanAmountChanged', results)
   return results
 })
+const { boxVersions, markTyped, beforePaste, afterPaste, isChanged, redrawIfDifferent, leaveBox } = useTypedBoxes()
+const updatePercentage = (breakdownIndex, dateAsIndex, newPercentage) => {
+  const percentages = model.value.ijaraMortgageBreakdowns[breakdownIndex].percentage_payload
+  if (isChanged(newPercentage, percentages[dateAsIndex], 3)) {
+    percentages[dateAsIndex] = newPercentage
+  }
+}
+
 const updateLoanAmount = (breakdownIndex, dateAsIndex, newLoanAmount) => {
   // الحصول على القيمة الإجمالية من الـ projection
   const projectionValue =
@@ -71,6 +81,17 @@ const updateLoanAmount = (breakdownIndex, dateAsIndex, newLoanAmount) => {
     100,
     Math.max(0, newPercentage),
   ) // التأكد أن النسبة بين 0 و 100
+}
+const leaveAmountBox = (breakdownIndex, dateAsIndex, newLoanAmount) => {
+  if (!isChanged(newLoanAmount, loanAmounts.value[breakdownIndex][dateAsIndex], 0)) {
+    return
+  }
+  updateLoanAmount(breakdownIndex, dateAsIndex, newLoanAmount)
+  redrawIfDifferent(
+    `${breakdownIndex}-${dateAsIndex}`,
+    newLoanAmount,
+    loanAmounts.value[breakdownIndex][dateAsIndex],
+  )
 }
 const allTablesTotals = computed(() => {
   return {
@@ -211,7 +232,7 @@ const handleRepeatRight = (items, dateAsIndex, dates) => {
 
 const addNewItem = (type) => {
   const emptyRow = empty_rows.value[type]
-  return model.value[type].push({ ...emptyRow })
+  return model.value[type].push(Helper.copyRow(emptyRow))
 }
 
 const deleteRepeaterRow = (index, type) => {
@@ -295,6 +316,7 @@ const submitForm = (e) => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })
@@ -322,7 +344,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Ijara Mortgage Revenue Projection By Category [you can use the three dots to repeat
                 within the same year]
               </h3>
@@ -514,7 +536,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 ijara mortgage Breakdown
               </h3>
             </div>
@@ -680,11 +702,18 @@ onMounted(() => {
                         ">
                         <!-- {{ logRender(leasingRevenueStreamBreakdownItem.id, dateAsIndex) }} -->
                         <div
+                          @input="markTyped"
+                          @paste.capture="beforePaste"
+                          @paste="afterPaste"
                           class="d-flex flex-column align-items-center"
                           style="gap: 10px">
                           <div class="min-w-percentage d-flex align-items-center flex-column">
                             <InputNumber
-                              v-model="ijaraMortgageBreakdownItem.percentage_payload[dateAsIndex]"
+                              :modelValue="ijaraMortgageBreakdownItem.percentage_payload[dateAsIndex]"
+                              @update:modelValue="
+                                (newValue) => updatePercentage(index, dateAsIndex, newValue)
+                              "
+                              @input="markTyped"
                               :min="0"
                               input-class="text-center"
                               :minFractionDigits="2"
@@ -703,10 +732,13 @@ onMounted(() => {
                           </div>
 
                           <InputNumber
+                            :key="boxVersions[`${index}-${dateAsIndex}`]"
                             :model-value="loanAmounts[index][dateAsIndex]"
                             @update:model-value="
-                              (newValue) => updateLoanAmount(index, dateAsIndex, newValue)
+                              (newValue) => leaveAmountBox(index, dateAsIndex, newValue)
                             "
+                            @input="markTyped"
+                            @blur="leaveBox(`${index}-${dateAsIndex}`)"
                             :min="0"
                             input-class="text-center"
                             :minFractionDigits="0"
@@ -783,7 +815,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Administration Fees Rate & ECL Rate
               </h3>
             </div>
@@ -911,7 +943,7 @@ onMounted(() => {
         <div class="row">
           <div class="col-md-11">
             <div class="d-flex align-items-center">
-              <h3 class="font-weight-bold form-label kt-subheader__title small-caps">
+              <h3 class="font-weight-bold form-label kt-subheader__title small-caps text-wrap">
                 Factoring New Portfolio Funding Structure
               </h3>
             </div>

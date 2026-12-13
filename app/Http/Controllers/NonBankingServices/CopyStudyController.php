@@ -14,6 +14,7 @@ class CopyStudyController extends Controller
 {
     public function index(Request $request,Company $company, Study $study)
     {
+		$request->validate(['name' => 'required'], ['name.required' => __('Please enter the study name.')]);
        $id = $study->id ;
 		$newProject = $study->replicate(['id']);
 		$newProject->name = $request->get('name');

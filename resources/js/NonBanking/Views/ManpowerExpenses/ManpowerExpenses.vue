@@ -3,6 +3,7 @@ import axios from 'axios'
 import InputNumber from 'primevue/inputnumber'
 import { computed, onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useDateFormatter } from '../../composables/useDateFormatter'
 import { useTableExpender } from '../../composables/useTableExpender'
 import Loading from '../../../components/Common/Loading.vue'
@@ -129,6 +130,7 @@ const submitForm = (e) => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })

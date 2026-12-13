@@ -6,6 +6,11 @@
     white-space: nowrap !important;
 }
 
+/* a long title goes to a second line on a small screen */
+.form-label.text-wrap {
+    white-space: normal !important;
+}
+
 .visibility-hidden {
     visibility: hidden !important;
 }

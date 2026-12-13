@@ -97,6 +97,11 @@ class DirectFactoringController extends Controller
 	
 	public function store(Company $company , StoreDirectFactoringRevenueStreamRequest $request,Study $study)
 	{
+		return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+	}
+
+	protected function savePage(Company $company , StoreDirectFactoringRevenueStreamRequest $request,Study $study)
+	{
 	
 			$studyHasDirectFactoringBreakdowns = $study->refresh()->directFactoringBreakdowns->count(); 
 			$reloadPage = $request->get('submit_button') == 'calculate-net-disbursement' ;
@@ -114,7 +119,8 @@ class DirectFactoringController extends Controller
 			}
 		
 			
-		if($studyHasDirectFactoringBreakdowns){
+		// the first rows stay on the page to show their net disbursement; a page left without rows has nothing to show
+		if($studyHasDirectFactoringBreakdowns || $study->directFactoringBreakdowns->isEmpty()){
 			return response()->json([
 				'redirectTo'=>$study->getRevenueRoute(Study::REVERSE_FACTORING)
 			]);	

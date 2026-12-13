@@ -59,6 +59,7 @@ class LeasingController extends Controller
 			'lastMonthIndexInEachYear'=>$lastMonthIndexInEachYear,
 			'hasEnteredRevenueStreamBreakdown'=>$hasEnteredRevenueStreamBreakdown,
 			'model'=>[
+				'rows_version'=>$this->getRowsVersion($study),
 				'leasingRevenueStreamBreakdown'=>[
 					'sub_items'=>$leasingRevenueStreamBreakdown,
 					'empty_row'=>LeasingRevenueStreamBreakdown::getRow(null,$study)
@@ -92,36 +93,79 @@ class LeasingController extends Controller
 
     public function store(Company $company, StoreLeasingRevenueStreamRequest $request, Study $study)
     {
-		
-        if ($request->get('submit_button') === 'save-categories') {
-            $study->storeRepeaterRelations($request, ['leasingRevenueStreamBreakdown'], $company);
-			return response()->json([
-				'redirectTo'=>route('create.leasing.revenue.stream.breakdown',['company'=>$company->id,'study'=>$study->id])
-			]);
-        }
-
-        $loanAmounts = $request->input('loan_amounts.sub_items', []);
-
-        // if ($request->has('loan_amounts')) {
-            $study->leasingRevenueStreamBreakdown->each(function ($model) use ($loanAmounts) {
-                $model->update([
-                    'loan_amounts'=>$loanAmounts[$model->id]
-                ]);
-            });
-            $study->update([
-                'leasing_growth_rates'=>$request->get('growth_rate')
-            ]);
-        // }
- 
-        $study->storeFixedLoans($request,Study::LEASING, 'leasingRevenueStreamBreakdown');
-        $study->updateExpensesPercentageAndCostPerUnitsOfSales();
-		if($request->get('submit_button') =='save'){
-			return response()->json([
-				'redirectTo'=>route('create.leasing.revenue.stream.breakdown',['company'=>$company->id,'study'=>$study->id])
-			]);
-		}
-        return response()->json([
-            'redirectTo'=>$study->getRevenueRoute(Study::DIRECT_FACTORING)
-        ]);
+		return $study->saveAllOrNothing(fn () => $this->saveRowsAndAmounts($company, $request, $study));
     }
+
+	/**
+	 * Every save button saves the rows, then their amounts, then the calculation: the page always sends both tables.
+	 */
+	protected function saveRowsAndAmounts(Company $company, StoreLeasingRevenueStreamRequest $request, Study $study)
+	{
+		abort_if($request->input('rows_version') !== $this->getRowsVersion($study), 422, __('The leasing data changed after you opened this page, so nothing was saved. Please refresh the page and enter your changes again.'));
+
+		$isTopSave = $request->get('submit_button') === 'save-categories';
+		$hadRows = $study->leasingRevenueStreamBreakdown->isNotEmpty();
+		$rows = $request->input('leasingRevenueStreamBreakdown.sub_items', []);
+		if(!$isTopSave){
+			$rows = array_values(array_filter($rows, fn ($row) => !$this->isUntouchedRow($row, $study)));
+		}
+		foreach($rows as $row){
+			abort_if(empty($row['category_id']), 422, __('Please Choose Leasing Category'));
+		}
+		// the rows can be entered before the general assumptions, and the first rows have no amounts to calculate yet
+		$calculates = !$isTopSave || ($hadRows && $study->generalAndReserveAssumption);
+		abort_if($calculates && !$study->generalAndReserveAssumption, 422, __('Please fill in the General Assumptions first.'));
+		$hasNewRows = collect($rows)->contains(fn ($row) => ($row['id'] ?? 0) <= 0);
+
+		if(count($rows)){
+			$request->merge(['leasingRevenueStreamBreakdown'=>['sub_items'=>$rows]]);
+			$study->storeRepeaterRelations($request, ['leasingRevenueStreamBreakdown'], $company);
+		}else{
+			// storeRepeaterRelations reads an empty list as one empty row
+			$study->leasingRevenueStreamBreakdown()->delete();
+			$study->refresh();
+		}
+
+		$loanAmounts = $request->input('loan_amounts.sub_items', []);
+		$noAmounts = array_fill_keys(array_keys($study->getYearOrMonthIndexes()), 0);
+		$study->leasingRevenueStreamBreakdown->each(fn ($row) => $row->update([
+			'loan_amounts'=>$loanAmounts[$row->id] ?? $row->loan_amounts ?? $noAmounts
+		]));
+		$study->update([
+			'leasing_growth_rates'=>$request->get('growth_rate')
+		]);
+
+		if($calculates){
+			$study->storeFixedLoans($request,Study::LEASING, 'leasingRevenueStreamBreakdown');
+			$study->updateExpensesPercentageAndCostPerUnitsOfSales();
+		}
+
+		// a new row has no amounts yet, so the user stays on the page to enter them
+		$staysOnPage = $hasNewRows || in_array($request->get('submit_button'), ['save', 'save-categories'], true);
+		return response()->json([
+			'redirectTo'=>$staysOnPage
+				? route('create.leasing.revenue.stream.breakdown',['company'=>$company->id,'study'=>$study->id])
+				: $study->getRevenueRoute(Study::DIRECT_FACTORING)
+		]);
+	}
+
+	/**
+	 * A fingerprint of the rows and amounts the page was opened with. Not updated_at: every calculation changes it.
+	 */
+	protected function getRowsVersion(Study $study):string
+	{
+		return md5((string) json_encode($study->leasingRevenueStreamBreakdown->sortBy('id')->values()->map(
+			fn (LeasingRevenueStreamBreakdown $row) => [LeasingRevenueStreamBreakdown::getRow($row,$study), $row->loan_amounts]
+		)));
+	}
+
+	/**
+	 * The page adds an empty row by itself when the study has none.
+	 */
+	protected function isUntouchedRow(array $row, Study $study):bool
+	{
+		$emptyRow = array_merge(LeasingRevenueStreamBreakdown::getRow(null,$study),['step_up'=>0,'step_down'=>0]);
+		unset($emptyRow['step_rate']);
+		return collect($emptyRow)->every(fn ($value, $field) => ($row[$field] ?? '') == $value);
+	}
 }

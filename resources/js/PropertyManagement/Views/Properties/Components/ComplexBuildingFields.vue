@@ -5,6 +5,7 @@ import InputNumber from 'primevue/inputnumber'
 import InputText from 'primevue/inputtext'
 import Select from 'primevue/select'
 import { computed, ref } from 'vue'
+import Helper from '../../../../Helpers/Helper'
 import Label from '../../../../components/Form/Label.vue'
 
 interface Props {
@@ -29,7 +30,7 @@ const showMarketValuesModalForUnit = ref<number | null>(null)
 
 // Units repeater methods
 const addUnitRow = () => {
-	model.value.units.push({ ...model.value.empty_rows.units })
+	model.value.units.push(Helper.copyRow(model.value.empty_rows.units))
 }
 
 const deleteUnitRow = (index: number) => {

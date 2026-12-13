@@ -3,6 +3,7 @@ import axios from 'axios'
 import Select from 'primevue/select'
 import Swal from 'sweetalert2'
 import { onMounted, ref, watch } from 'vue'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import Loading from '../../../components/Common/Loading.vue'
 import Label from '../../../components/Form/Label.vue'
 import CommonPropertyFields from './Components/CommonPropertyFields.vue'
@@ -217,6 +218,7 @@ const submitForm = (e: Event) => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

@@ -2,6 +2,7 @@
 import Swal from 'sweetalert2'
 import { computed, onMounted, ref } from 'vue'
 import Loading from '../../../components/Common/Loading.vue'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useProperty } from '../../composables/useProperty'
 import type { Property } from '../../stores/propertyStore'
 
@@ -150,6 +151,7 @@ const goToPage = (page: number) => {
 	}
 }
 const lastMonthIndexInEachYear = ref<number[]>([])
+useReloadOnBack()
 onMounted(() => {
 	// Get properties from blade template
 	const propertiesData = (window as any).propertiesData
