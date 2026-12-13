@@ -217,7 +217,7 @@
                         </div>
                         <div class="modal-body">
                             <input id="js-upload-type" type="hidden" value="{{ getSegmentBeforeLast() }}">
-                            <form method="post" enctype="multipart/form-data" action="{{ route('print.custom.header',['company'=>$company->id ]) }}">
+                            <form method="post" data-allow-resubmit enctype="multipart/form-data" action="{{ route('print.custom.header',['company'=>$company->id ]) }}">
                                 @csrf
                                 <div class="row">
                                     <div class="col-md-4">

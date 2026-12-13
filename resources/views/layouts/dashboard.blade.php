@@ -1882,6 +1882,85 @@ data-study-id="{{ $study->id }}"
         });
 
     </script>
+    <script>
+        // The same save, once at a time. A second click on Save, Confirm or Cancel while the first
+        // request was still on its way sent the same change twice (an LG refunded twice, a receipt saved twice).
+        (function() {
+            // Lookups sent with POST: the same one twice at the same time is normal, each fills its own part of the page.
+            var readOnlyPosts = [
+                '/get/ZoneZonesData'
+                , '/get-uploading-percentage/'
+                , '/get-type-based-on-dates'
+                , '/get-net-sales-for-type'
+                , '/get-income-statement-report/'
+                , '/get-cash-flow-statement-report/'
+            ];
+            var inFlight = {};
+
+            function bodyOf(data) {
+                return JSON.stringify(data instanceof FormData ? Array.from(data.entries()) : (data === undefined ? null : data), function(key, value) {
+                    if (typeof File !== 'undefined' && value instanceof File) {
+                        return 'file:' + value.name + ':' + value.size + ':' + value.lastModified;
+                    }
+                    return value;
+                });
+            }
+
+            // A dropped copy never answers: an abort would reject its promise and show an error while the first save still runs.
+            $.ajaxTransport('+*', function(options) {
+                if (options.duplicateOfRunningSave) {
+                    return {
+                        send: function() {}
+                        , abort: function() {}
+                    };
+                }
+            });
+
+            $.ajaxPrefilter(function(options, originalOptions, jqXHR) {
+                var method = String(options.type || 'GET').toUpperCase();
+                var url = String(options.url || '');
+                if (method === 'GET' || method === 'HEAD' || readOnlyPosts.some(function(part) {
+                        return url.indexOf(part) !== -1;
+                    })) {
+                    return;
+                }
+                var key = method + ' ' + url + ' ' + bodyOf(options.data);
+                if (inFlight[key]) {
+                    options.duplicateOfRunningSave = true;
+                    options.global = false;
+                    return;
+                }
+                inFlight[key] = true;
+                jqXHR.always(function() {
+                    delete inFlight[key];
+                });
+            });
+
+            // A normal form (no ajax) is sent once. Runs on window, after every handler on document,
+            // so a form that a script stopped (defaultPrevented) is left alone.
+            var submittedForms = new WeakSet();
+            window.addEventListener('submit', function(e) {
+                var form = e.target;
+                if (e.defaultPrevented || !(form instanceof HTMLFormElement)) {
+                    return;
+                }
+                var method = String(form.getAttribute('method') || 'get').toLowerCase();
+                if (method !== 'post' || form.getAttribute('target') || form.hasAttribute('data-allow-resubmit')) {
+                    return;
+                }
+                if (submittedForms.has(form)) {
+                    e.preventDefault();
+                    return;
+                }
+                submittedForms.add(form);
+            });
+            // Back to a page kept in the browser cache: its forms can be sent again.
+            window.addEventListener('pageshow', function() {
+                submittedForms = new WeakSet();
+            });
+        })();
+
+    </script>
     @if(session()->has('fail'))
     <script>
         toastr.error('{{ session()->get("fail") }}')
@@ -2257,6 +2336,7 @@ data-study-id="{{ $study->id }}"
                 var formData = new FormData(form);
 
                 if ($(form).attr('action') == undefined) {
+                    $('.submit-form-btn').prop('disabled', false);
                     return;
                 }
 		
@@ -2291,7 +2371,7 @@ data-study-id="{{ $study->id }}"
                                     }
                                     // text: successMessage,
                                 }).then(function() {
-                                    $('.submit-form-btn').disabled = false;
+                                    $('.submit-form-btn').prop('disabled', false);
                                     Swal.fire({
                                         text: "Form has been successfully submitted!"
                                         , icon: "success"
@@ -2315,14 +2395,13 @@ data-study-id="{{ $study->id }}"
 
                                 })
                             } else if (res.errorMessage) {
-								
+                                $('.submit-form-btn').prop('disabled', false);
                                 Swal.fire({
                                     icon: 'error'
                                     , title: res.errorMessage,
 
                                 })
                             } else {
-                                $('.submit-form.btn').prop('disabled', false);
                                 window.location.href = "{{ route('admin.view.revenue.business.line',app(\App\Models\Company::class) ? app(\App\Models\Company::class)->getIdentifier( ) : 0 ) }}"
                             }
 

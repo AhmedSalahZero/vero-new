@@ -1474,5 +1474,14 @@
     ":tab, row :row: the start date must not be after the end date.": "⁧تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية في الصف رقم :row من تبويب :tab.⁩",
     ":tab, row :row: please enter at least 1 amortization month.": "⁧برجاء إدخال شهر واحد على الأقل في Amortization Months في الصف رقم :row من تبويب :tab.⁩",
     ":tab, row :row: please choose what the percentage is taken of.": "⁧برجاء الاختيار من خانة Percentage Of في الصف رقم :row من تبويب :tab.⁩",
-    "The leasing data changed after you opened this page, so nothing was saved. Please refresh the page and enter your changes again.": "تم تغيير بيانات التأجير التمويلي بعد فتح هذه الصفحة، ولم يتم حفظ أي بيانات. برجاء تحديث الصفحة وإدخال التعديلات مرة أخرى."
+    "The leasing data changed after you opened this page, so nothing was saved. Please refresh the page and enter your changes again.": "تم تغيير بيانات التأجير التمويلي بعد فتح هذه الصفحة، ولم يتم حفظ أي بيانات. برجاء تحديث الصفحة وإدخال التعديلات مرة أخرى.",
+    "This letter of guarantee is already cancelled.": "تم إلغاء خطاب الضمان هذا بالفعل.",
+    "This letter of guarantee is already running.": "خطاب الضمان هذا ساري بالفعل.",
+    "This letter of guarantee is already renewed to this date or a later one.": "تم تجديد خطاب الضمان بالفعل حتى هذا التاريخ أو تاريخ لاحق.",
+    "The status of this cheque has already changed. Refresh the page to see its current status.": "تم تغيير حالة هذا الشيك بالفعل. يرجى تحديث الصفحة لعرض حالته الحالية.",
+    "These cheques are already collected: :numbers. Nothing was saved.": "الشيكات التالية تم تحصيلها بالفعل: :numbers. لم يتم حفظ أي تغيير.",
+    "These cheques are already marked as paid: :numbers. Nothing was saved.": "الشيكات التالية مسجلة كمدفوعة بالفعل: :numbers. لم يتم حفظ أي تغيير.",
+    "This letter of credit is already running.": "الاعتماد المستندي ساري بالفعل.",
+    "Some of the selected cheques were not found. Refresh the page and select them again.": "تعذر العثور على بعض الشيكات المحددة. يرجى تحديث الصفحة وتحديدها مرة أخرى.",
+    "Cheque :number was not saved because its status has already changed. Cheques saved before it: :count. Refresh the page to see the current status.": "لم يتم حفظ الشيك رقم :number لأن حالته تغيرت بالفعل. عدد الشيكات التي تم حفظها قبله: :count. يرجى تحديث الصفحة لعرض الحالة الحالية."
 }

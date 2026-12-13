@@ -26,7 +26,15 @@ class SendToUnderCollectionChequeRequest extends FormRequest
 		$moneyReceivedIds = Request()->get('cheques');
 		$ids = is_array($moneyReceivedIds) ? $moneyReceivedIds : explode(',', (string) $moneyReceivedIds);
 		$ids = array_values(array_filter(array_map('intval', $ids)));
-		$firstMoneyReceived = $ids === [] ? null : MoneyReceived::whereIn('id', $ids)->orderByDesc('receiving_date')->first();
+		/**
+		 * * الشيكات لازم تكون كلها تبع الشركة اللي في العنوان . رقم من شركة تانية كان
+		 * * بيتبعت للتحصيل على حساب الشركة دي
+		 */
+		$company = $this->route('company');
+		$companyId = $company instanceof \App\Models\Company ? (int) $company->id : (int) $company;
+		$ownCount = $ids === [] ? 0 : MoneyReceived::whereIn('id', $ids)->where('company_id', $companyId)->count();
+		$allOwn = $ids !== [] && $ownCount === count(array_unique($ids));
+		$firstMoneyReceived = $allOwn ? MoneyReceived::whereIn('id', $ids)->orderByDesc('receiving_date')->first() : null;
 		$greatestReceivingDate = $firstMoneyReceived ? $firstMoneyReceived->receiving_date : null;
 		$drawlBankId = Request()->input('drawl_bank_id',Arr::first(Request()->input('receiving_bank_id',[]))) ;
 		$financialInstitution  = FinancialInstitution::find($drawlBankId);

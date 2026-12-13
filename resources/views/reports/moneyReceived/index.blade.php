@@ -437,12 +437,12 @@ use App\Models\MoneyReceived;
                                                 </div>
                                             </div>
                                             @endif
-                                            <a type="button" class="btn btn-secondary btn-outline-hover-warning btn-icon" title="{{ __('Send In Safe') }}" href="{{ route('cheque.send.to.safe',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}"><i class="fa fa-undo"></i></a>
+                                            <form method="post" action="{{ route('cheque.send.to.safe',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}" class="d-inline">@csrf<button type="submit" class="btn btn-secondary btn-outline-hover-warning btn-icon" title="{{ __('Send In Safe') }}"><i class="fa fa-undo"></i></button></form>
                                             @if($moneyReceived->cheque->getDueStatus())
                                             @if(auth()->user()->can('delete money received'))
-                                            <a type="button" class="btn btn-secondary btn-outline-hover-danger btn-icon" title="{{ __('Rejected') }}" href="{{ route('cheque.send.to.rejected.safe',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}">
+                                            <form method="post" action="{{ route('cheque.send.to.rejected.safe',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}" class="d-inline">@csrf<button type="submit" class="btn btn-secondary btn-outline-hover-danger btn-icon" title="{{ __('Rejected') }}">
                                                 <i class="fa fa-ban"></i>
-                                            </a>
+                                            </button></form>
                                             <div class="modal fade" id="delete-cheque-id-{{ $moneyReceived->id }}" tabindex="-1" role="dialog" aria-labelledby="exampleModalCenterTitle" aria-hidden="true">
                                                 <div class="modal-dialog modal-dialog-centered" role="document">
                                                     <div class="modal-content">
@@ -533,7 +533,7 @@ use App\Models\MoneyReceived;
                                             @endif
 
                                         @if($moneyReceived->cheque->isCollected())
-                                        <a type="button" class="btn btn-secondary btn-outline-hover-danger btn-icon" title="{{ __('Under Collection') }}" href="{{ route('cheque.send.to.under.collection',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}"><i class="fa fa-undo"></i></a>
+                                        <form method="post" action="{{ route('cheque.send.to.under.collection',['company'=>$company->id,'moneyReceived'=>$moneyReceived->id ]) }}" class="d-inline">@csrf<button type="submit" class="btn btn-secondary btn-outline-hover-danger btn-icon" title="{{ __('Under Collection') }}"><i class="fa fa-undo"></i></button></form>
                                         @endif
                                     </td>
                                 </tr>

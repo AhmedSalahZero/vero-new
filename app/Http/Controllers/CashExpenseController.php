@@ -18,6 +18,7 @@ use App\Models\Partner;
 use App\Models\PayableCheque;
 use App\Services\Api\CashExpenseOdooService;
 use App\Services\Api\OdooSync;
+use App\Support\Locks\LockedRow;
 use App\Traits\GeneralFunctions;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -464,14 +465,38 @@ class CashExpenseController
 			}
 			return $branch->id ;
 	}
+	/**
+	 * * مودال «تم الدفع» بيبعت بـ ajax و بيعرض res.msg و بعدين يروح لـ res.pageLink
+	 */
+	private function chequeAlreadyPaidAnswer(Company $company, Request $request, string $message)
+	{
+		if($request->ajax()){
+			return response()->json([
+				'status'=>false ,
+				'msg'=>$message,
+				'pageLink'=>route('view.cash.expense',['company'=>$company->id,'active'=>CashExpense::PAYABLE_CHEQUE])
+			]);
+		}
+
+		return redirect()->route('view.cash.expense',['company'=>$company->id,'active'=>CashExpense::PAYABLE_CHEQUE])->with('fail', $message);
+	}
+
 	public function markChequesAsPaid(Company $company,MarkChequeAsPaidRequest $request)
 	{
 		$cashExpenseIds = $request->get('cheques') ;
 		$cashExpenseIds = is_array($cashExpenseIds) ? $cashExpenseIds :  explode(',',$cashExpenseIds);
 		$data = $request->only(['actual_payment_date']);
 		$data['status'] = PayableCheque::PAID;
+		/**
+		 * * نفس منع التكرار اللي في MoneyPaymentController::markChequesAsPaid
+		 */
+		$paidNumbers = PayableCheque::whereIn('cash_expense_id', $cashExpenseIds)->whereHas('cashExpense', fn ($query) => $query->where('company_id', $company->id))->where('status', PayableCheque::PAID)->pluck('cheque_number')->all();
+		if ($paidNumbers !== []) {
+			return $this->chequeAlreadyPaidAnswer($company, $request, __('These cheques are already marked as paid: :numbers. Nothing was saved.', ['numbers' => implode(', ', $paidNumbers)]));
+		}
+		$savedCount = 0;
 		foreach($cashExpenseIds as $cashExpenseId){
-			$cashExpense = CashExpense::find($cashExpenseId) ;
+			$cashExpense = CashExpense::where('company_id', $company->id)->findOrFail($cashExpenseId) ;
 			/**
 			 * @var CashExpense $cashExpense
 			 */
@@ -487,7 +512,11 @@ class CashExpenseController
 			 * * اتقيّدت بـ hasOdooIntegrationCredentials() زي باقي المسارات.
 			 */
 			try {
-				DB::transaction(function () use ($cashExpense, $data, $company) {
+				$alreadyPaid = DB::transaction(function () use ($cashExpense, $data, $company) {
+					$cashExpense = LockedRow::reread($cashExpense);
+					if (!$cashExpense->payableCheque->isPending()) {
+						return true;
+					}
 					$cashExpense->payableCheque->update($data);
 
 					if ($company->hasOdooIntegrationCredentials()) {
@@ -497,6 +526,8 @@ class CashExpenseController
 					if ($currentStatement = $cashExpense->getCurrentStatement()) {
 						$currentStatement->handleFullDateAfterDateEdit($data['actual_payment_date'],$currentStatement->debit,$currentStatement->credit);
 					}
+
+					return false;
 				});
 			} catch (\Throwable $e) {
 				$message = __('Error While Connecting With Odoo').' : '.$e->getMessage();
@@ -510,6 +541,11 @@ class CashExpenseController
 
 				return redirect()->route('view.cash.expense',['company'=>$company->id,'active'=>CashExpense::PAYABLE_CHEQUE])->with('fail', $message);
 			}
+			if ($alreadyPaid) {
+				// Paid by another tab after the check above. The cheques before it in this batch are already saved.
+				return $this->chequeAlreadyPaidAnswer($company, $request, __('Cheque :number was not saved because its status has already changed. Cheques saved before it: :count. Refresh the page to see the current status.', ['number' => $cashExpense->payableCheque->cheque_number, 'count' => $savedCount]));
+			}
+			$savedCount++;
 
 		}
 		if($request->ajax()){
