@@ -6,6 +6,7 @@ import Swal from 'sweetalert2'
 import { computed, onMounted, ref } from 'vue'
 import Loading from '../../../components/Common/Loading.vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { useTableExpender } from '../../composables/useTableExpender'
 // properties
 const dates = ref<string[]>([])
@@ -138,6 +139,7 @@ const submitForm = (e: Event) => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

@@ -93,18 +93,9 @@
 
                       <div class="col-md-1 col min-w-140">
                         <Label :required="false">Start Date</Label>
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.start_date"
-                          month-picker
-                          auto-apply
-                          text-input
-                          teleport="body"
-                          format="MMM-yyyy"
-                          :min-date="new Date(studyStartDate)"
-                          :start-date="new Date(studyStartDate)"
-                          :max-date="
-                            item.end_date ? new Date(item.end_date.year, item.end_date.month) : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
 
                       <div class="col-md-1 col">
@@ -120,19 +111,9 @@
 
                       <div class="col-md-1 col min-w-140">
                         <Label :required="false">End Date</Label>
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.end_date"
-                          month-picker
-                          auto-apply
-                          text-input
-                          teleport="body"
-                          format="MMM-yyyy"
-                          :start-date="new Date(studyStartDate)"
-                          :min-date="
-                            item.start_date
-                              ? new Date(item.start_date.year, item.start_date.month)
-                              : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
                       <div class="col-md-1 col">
                         <Label :required="false">Payment Terms</Label>
@@ -708,18 +689,9 @@
                           >Start <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.start_date"
-                          month-picker
-                          auto-apply
-                          text-input
-                          teleport="body"
-                          format="MMM-yyyy"
-                          :min-date="new Date(studyStartDate)"
-                          :start-date="new Date(studyStartDate)"
-                          :max-date="
-                            item.end_date ? new Date(item.end_date.year, item.end_date.month) : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
 
                       <div class="col col-md-1 min-w-percentage">
@@ -744,19 +716,9 @@
                           >End <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.end_date"
-                          month-picker
-                          auto-apply
-                          text-input
-                          teleport="body"
-                          format="MMM-yyyy"
-                          :start-date="new Date(studyStartDate)"
-                          :min-date="
-                            item.start_date
-                              ? new Date(item.start_date.year, item.start_date.month)
-                              : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
                       <div class="col col-md-1 min-w-160">
                         <Label :required="false"
@@ -1293,18 +1255,9 @@
                           >Start <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.start_date"
-                          month-picker
-                          auto-apply
-                          text-input
-                          teleport="body"
-                          format="MMM-yyyy"
-                          :min-date="new Date(studyStartDate)"
-                          :start-date="new Date(studyStartDate)"
-                          :max-date="
-                            item.end_date ? new Date(item.end_date.year, item.end_date.month) : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
 
                       <div class="col-md-1 col">
@@ -1326,19 +1279,9 @@
                           >End <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.end_date"
-                          month-picker
-                          auto-apply
-                          teleport="body"
-                          text-input
-                          format="MMM-yyyy"
-                          :start-date="new Date(studyStartDate)"
-                          :min-date="
-                            item.start_date
-                              ? new Date(item.start_date.year, item.start_date.month)
-                              : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
                       <div class="col col-md-1 min-w-160">
                         <Label :required="false"
@@ -1879,18 +1822,9 @@
                           <br />
                           <span style="visibility: hidden">a</span>
                         </Label>
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.start_date"
-                          month-picker
-                          auto-apply
-                          teleport="body"
-                          text-input
-                          format="MMM-yyyy"
-                          :min-date="new Date(studyStartDate)"
-                          :start-date="new Date(studyStartDate)"
-                          :max-date="
-                            item.end_date ? new Date(item.end_date.year, item.end_date.month) : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
 
                       <div class="col-md-1 col">
@@ -2460,18 +2394,9 @@
                           >Start <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.start_date"
-                          month-picker
-                          auto-apply
-                          teleport="body"
-                          text-input
-                          format="MMM-yyyy"
-                          :min-date="new Date(studyStartDate)"
-                          :start-date="new Date(studyStartDate)"
-                          :max-date="
-                            item.end_date ? new Date(item.end_date.year, item.end_date.month) : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
 
                       <div class="col-md-1 col">
@@ -2493,19 +2418,9 @@
                           >End <br />
                           Date</Label
                         >
-                        <VueDatePicker
+                        <MonthBox
                           v-model="item.end_date"
-                          month-picker
-                          auto-apply
-                          teleport="body"
-                          text-input
-                          format="MMM-yyyy"
-                          :start-date="new Date(studyStartDate)"
-                          :min-date="
-                            item.start_date
-                              ? new Date(item.start_date.year, item.start_date.month)
-                              : null
-                          "></VueDatePicker>
+                          :start-date="new Date(studyStartDate)" />
                       </div>
                       <div class="col col-md-1 min-w-160">
                         <Label :required="false"
@@ -3071,8 +2986,10 @@ import IncreaseRateModal from '../../Views/Expenses/modals/IncreaseRateModal.vue
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 
 import Label from '../../../components/Form/Label.vue'
+import MonthBox from '../../../components/Form/MonthBox.vue'
 // import TextInput from "../Form/TextInput.vue";
 const isLoading = ref(true)
 // modals.increaseRate.currentActive = null
@@ -3195,13 +3112,14 @@ const getModelData = () => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })
 
 const addNewItem = (type) => {
   const emptyRow = model.value[type].empty_row
-  return model.value[type].sub_items.push({ ...emptyRow })
+  return model.value[type].sub_items.push(Helper.copyRow(emptyRow))
 }
 const deleteRepeaterRow = (index, type) => {
   model.value[type].sub_items.splice(index, 1)

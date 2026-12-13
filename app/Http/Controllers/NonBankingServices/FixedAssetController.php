@@ -4,6 +4,7 @@ namespace App\Http\Controllers\NonBankingServices;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\NonBankingServices\StoreFixedAssetNamesRequest;
+use App\Http\Requests\NonBankingServices\StoreNamesRequest;
 use App\Models\Company;
 use App\Models\NonBankingService\FixedAssetName;
 use App\Traits\NonBankingService;
@@ -145,7 +146,7 @@ class FixedAssetController extends Controller
 		$fixedAssetNames = $company->fixedAssetNames->where('id',$fixedAssetName->id);
 		return view('non_banking_services.fixed-asset-structure.form', array_merge($this->getViewVars($company,$fixedAssetName),['inEditMode'=>true,'fixedAssetNames'=>$fixedAssetNames]));
 	}
-	public function update(Request $request , Company $company , FixedAssetName $fixedAssetName){
+	public function update(StoreNamesRequest $request , Company $company , FixedAssetName $fixedAssetName){
 		$name = $request->input('fixedAssetNames.0.name');
 		DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->table('fixed_asset_names')->where('id',$fixedAssetName->id)->update([
 			'name'=>$name ,

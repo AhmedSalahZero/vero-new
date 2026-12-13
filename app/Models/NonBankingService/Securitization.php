@@ -73,7 +73,7 @@ class Securitization extends Model
 					
 				$date = $model->{$dateColumnName}.'-01';
 				
-				$dateAsIndex = $study->convertDateStringToDateIndex($date);
+				$dateAsIndex = $study->getMonthIndexFromStudyStart($date);
 				$model->{$dateColumnName} = $dateAsIndex;
 			}
 			}
@@ -101,7 +101,7 @@ class Securitization extends Model
 	}
     public function getSecuritizationDateFormatted()
     {
-        return  app('dateIndexWithDate')[$this->securitization_date] ;
+        return $this->study->getMonthFromStudyStart((int) $this->securitization_date) ;
     }
 	 public function getSecuritizationDateYearAndMonth()
     {
@@ -116,7 +116,7 @@ class Securitization extends Model
 	}
     public function getDisbursementDateFormatted()
     {
-        return  app('dateIndexWithDate')[$this->disbursement_date];
+        return $this->study->getMonthFromStudyStart((int) $this->disbursement_date);
     }
 	 public function getDisbursementDateYearAndMonth()
     {

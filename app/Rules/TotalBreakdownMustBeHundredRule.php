@@ -13,7 +13,7 @@ class TotalBreakdownMustBeHundredRule implements ImplicitRule
      * @return void
      */
 	protected $formKeyName;
-    public function __construct(string $formKeyName)
+    public function __construct(string $formKeyName, protected string $projectionKeyName)
     {
         $this->formKeyName = $formKeyName;
     }
@@ -29,16 +29,22 @@ class TotalBreakdownMustBeHundredRule implements ImplicitRule
     {
        $study = Request()->route('study') ;
 		$items = Request($this->formKeyName);
-		$totalPerYears = [];
+		$months = $study->getYearOrMonthIndexes();
+		// a month with an amount is checked even when every row was deleted: its admin fees were calculated without a loan
+		$totals = array_fill_keys(array_keys(array_filter(array_intersect_key((array) Request($this->projectionKeyName), $months))), 0);
 		foreach($items as $item){
-			foreach($item['percentage_payload']??[] as $yearAsIndex => $percentage){
-				$totalPerYears[$yearAsIndex] = isset($totalPerYears[$yearAsIndex])? $totalPerYears[$yearAsIndex] + $percentage : $percentage;
+			foreach(array_intersect_key($item['percentage_payload']??[],$months) as $dateAsIndex => $percentage){
+				$totals[$dateAsIndex] = ($totals[$dateAsIndex] ?? 0) + (float) $percentage;
 			}
 		}
-		foreach($totalPerYears as $yearAsIndex => $total){
-			$yearAsString = $study->getYearFromYearIndex($yearAsIndex);
+		foreach($totals as $dateAsIndex => $total){
+			// the page shows 3 decimals: 25 + 25 + 50 taken from rounded amounts arrives as 100.00000034
+			$total = round($total, 3);
 			if($total != 100){
-				$this->errorMessage= __('Total For Year ' . $yearAsString . ' Must Be Hundred The Current Value Is ' . $total  );
+				$this->errorMessage= __('The percentages for :month must add up to 100%. They add up to :total% now.',[
+					'month'=>str_replace('`',' ',$months[$dateAsIndex]),
+					'total'=>$total
+				]);
 				return false ;
 			}
 		}

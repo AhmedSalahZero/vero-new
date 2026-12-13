@@ -6,6 +6,7 @@ import Select from 'primevue/select'
 import Swal from 'sweetalert2'
 import { computed, onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import Loading from '../../../components/Common/Loading.vue'
 import Label from '../../../components/Form/Label.vue'
 import { objectAsStringAndNumberInterface } from '../../../Helpers/Type'
@@ -198,6 +199,7 @@ const submitForm = (e: Event) => {
     })
 }
 
+useReloadOnBack()
 onMounted(() => {
   getModelData()
 })

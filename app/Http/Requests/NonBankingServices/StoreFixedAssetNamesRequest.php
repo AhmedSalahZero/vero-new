@@ -3,32 +3,13 @@
 namespace App\Http\Requests\NonBankingServices;
 
 use App\Rules\UniqueToCompanyRule;
-use Illuminate\Foundation\Http\FormRequest;
 
-class StoreFixedAssetNamesRequest extends FormRequest
+class StoreFixedAssetNamesRequest extends StoreNamesRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
-    {
-        return true;
-    }
-
-  
-	
     public function rules()
     {
         return [
             'fixedAssetNames.*.name'=>['required',new UniqueToCompanyRule('FixedAssetName','name',$this->id,__('This Name Already Exist'),'\App\Models\NonBankingService\\')],
         ];
     }
-	// public function messages()
-	// {
-	// 	return [
-			
-	// 	];
-	// }
 }

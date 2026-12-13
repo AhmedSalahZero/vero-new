@@ -1464,6 +1464,13 @@ $months = $study->getMicrofinanceMonths() ;
 <script src="/custom/js/non-banking-services/common.js"></script>
 <script src="/custom/js/non-banking-services/select2.js"></script>
 <script>
+    $(document).on('change', '.equity-funding-rate-input-hidden-class', function() {
+        // MTL and ODA each have their own table: equity_funding_rates[by-mtls][3] sets new_loans_funding_rates[by-mtls][3]
+        const borrowingRateName = $(this).attr('name').replace('equity_funding_rates', 'new_loans_funding_rates');
+        $('input[name="' + borrowingRateName + '"]').val(Number((100 - number_unformat($(this).val())).toFixed(4))).trigger('change');
+    })
+</script>
+<script>
     $(document).on('change', 'select.expense_category', function() {
         const parent = $(this).closest('tr');
         const expenseCategoryId = $(this).val();

@@ -143,6 +143,15 @@ class StudyController extends Controller
 	}
 	public function store(Company $company , StoreStudyRequest $request ,?Study $study = null)
 	{
+		// the new dates are saved with the whole recalculation, or not at all
+		$save = fn () => $this->saveStudy($company, $request, $study);
+
+		return $study
+			? $study->saveAllOrNothing($save)
+			: DB::connection(NON_BANKING_SERVICE_CONNECTION_NAME)->transaction($save, Study::SAVE_ATTEMPTS);
+	}
+	private function saveStudy(Company $company, StoreStudyRequest $request, ?Study $study)
+	{
 		$studyStartDate = $request->get('study_start_date').'-01';
 		$operationStartDate = $request->get('operation_start_date') . '-01';
 		$request->merge([
@@ -198,7 +207,9 @@ class StudyController extends Controller
 		if ($oldStudyStartDate) {
 			$this->keepMarketRatesOnTheirCalendarMonths($model, $oldStudyStartDate);
 		}
-		if (! is_null($oldStudyDates) && $oldStudyDates !== $model->fresh()->getStudyDates()) {
+		// 1 and 2 years store the same 24 months, so the end date is compared too
+		$isNewEndDate = $oldStudyEndDate && ! $oldStudyEndDate->equalTo(Carbon::make($model->study_end_date)->startOfMonth());
+		if (! is_null($oldStudyDates) && ($isNewEndDate || $oldStudyDates !== $model->fresh()->getStudyDates())) {
 			$this->recalculateForNewStudyDates($model, $company, $oldStudyStartDate, $oldStudyEndDate, $oldStudyEndIndex);
 		}
 		return response()->json([

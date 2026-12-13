@@ -594,6 +594,7 @@ import IncreaseRateModal from '../../Views/Expenses/modals/IncreaseRateModal.vue
 import axios from 'axios'
 import { onMounted, ref } from 'vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 
 import Label from '../../../components/Form/Label.vue'
 // import TextInput from "../Form/TextInput.vue";
@@ -644,7 +645,7 @@ const addVariableInstallmentRow = (forecastedProperty) => {
 	})
 }
 const addNewRegularInstallmentRow = (forecastedProperty) => {
-	forecastedProperty.forecastedDueInstallment.regular_installments_amounts.push(...empty_rows.value.regular_installments_amounts)
+	forecastedProperty.forecastedDueInstallment.regular_installments_amounts.push(...Helper.copyRow(empty_rows.value.regular_installments_amounts))
 }
 const deleteRegularInstallmentRow = (forecastedProperty, index) => {
 	forecastedProperty.forecastedDueInstallment.regular_installments_amounts.splice(index, 1)
@@ -737,13 +738,14 @@ const getModelData = () => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })
 
 const addNewForecastedPropertyItem = (type) => {
 	const emptyRow = empty_rows.value.forecastedProperties
-	return model.value.forecastedProperties.push({ ...emptyRow })
+	return model.value.forecastedProperties.push(Helper.copyRow(emptyRow))
 }
 const deleteRepeaterRow = (index) => {
 	model.value.forecastedProperties.splice(index, 1)

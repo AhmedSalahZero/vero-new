@@ -1,0 +1,1 @@
+import{o as n,b as t}from"./runtime-dom.esm-bundler-CPZUlCMC.js";function s(){const e=o=>{o.persisted&&window.location.reload()};n(()=>window.addEventListener("pageshow",e)),t(()=>window.removeEventListener("pageshow",e))}export{s as u};

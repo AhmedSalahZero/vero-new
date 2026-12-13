@@ -88,6 +88,11 @@ class IjaraMortgageController extends Controller
 	
 	public function store(Company $company , StoreIjaraMortgageRevenueStreamRequest $request,Study $study)
 	{
+		return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+	}
+
+	protected function savePage(Company $company , StoreIjaraMortgageRevenueStreamRequest $request,Study $study)
+	{
 		$study->storeRepeaterRelations($request,$this->getRepeaterRelations(),$company);
 	//	$study->syncSeasonality($request->get('seasonality',[]),Study::IJARA , $company->id );
 		// the admin fees are calculated from the projection, so it is saved before the loans

@@ -106,6 +106,14 @@ class EclAndNewPortfolioFundingRate extends Model
 	{
 		return $this->revenue_stream_type==Study::DIRECT_FACTORING;
 	}
+	/**
+	 * The borrowing rates of the two funding tables (By MTLs and By ODAs), each from its own equity rates. The page sent
+	 * the rate of one table for the other, and the overdraft withdrawals were calculated with it.
+	 */
+	public static function borrowingRates(array $equityRates): array
+	{
+		return array_map(fn ($rates) => array_map(fn ($rate) => round(100 - (float) $rate, 4), (array) $rates), $equityRates);
+	}
 	public function getNewLoansFundingRatesAtYearOrMonthIndex(int $yearOrMonthIndex,$microfinanceFundedBy= null)
 	{
 		return 100-$this->getEquityFundingRatesAtYearOrMonthIndex($yearOrMonthIndex,$microfinanceFundedBy);

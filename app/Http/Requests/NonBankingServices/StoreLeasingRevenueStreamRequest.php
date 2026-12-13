@@ -2,11 +2,13 @@
 
 namespace App\Http\Requests\NonBankingServices;
 
-use App\Rules\LeasingBreakdownRule;
+use App\Rules\TenorMustBeFilledRule;
 use Illuminate\Foundation\Http\FormRequest;
 
 class StoreLeasingRevenueStreamRequest extends FormRequest
 {
+	use SavesEmptyNumbersAsZero;
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -36,7 +38,7 @@ class StoreLeasingRevenueStreamRequest extends FormRequest
 		
 		$this->merge([
 			'leasingRevenueStreamBreakdown'=>[
-				'sub_items'=>$items
+				'sub_items'=>$this->emptyNumbersAsZero($items)
 			]
 		]);
 		return [];
@@ -45,7 +47,7 @@ class StoreLeasingRevenueStreamRequest extends FormRequest
     {
 	
         return [
-        //    'category'=>[new LeasingBreakdownRule]
+            'tenor'=>[new TenorMustBeFilledRule('leasingRevenueStreamBreakdown.sub_items')]
         ];
     }
 }

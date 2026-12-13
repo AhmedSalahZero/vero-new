@@ -93,6 +93,11 @@ class ReverseFactoringController extends Controller
 	
 	public function store(Company $company , StoreReverseFactoringRevenueStreamRequest $request,Study $study)
 	{
+		return $study->saveAllOrNothing(fn () => $this->savePage($company, $request, $study));
+	}
+
+	protected function savePage(Company $company , StoreReverseFactoringRevenueStreamRequest $request,Study $study)
+	{
 			$study->storeRepeaterRelations($request,$this->getRepeaterRelations(),$company);
 	//		$study->syncSeasonality($request->get('seasonality',[]),Study::REVERSE_FACTORING , $company->id ) ;
 			// the admin fees are calculated from the projection, so it is saved before the loans

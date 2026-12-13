@@ -3,11 +3,16 @@
 namespace App\Http\Requests;
 
 use App\Models\NonBankingService\Study;
+use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 class StoreSecuritizationRequest extends FormRequest
 {
+	// one clear message at a time
+	protected $stopOnFirstFailure = true;
+
+	private const DATE_COLUMNS = ['disbursement_date', 'securitization_date'];
+
 	/**
 	 * * الوصول للدراسة بيتأكد منه الـ middleware بتاع الـ route (الشركة والدراسة تبعها).
 	 */
@@ -17,38 +22,39 @@ class StoreSecuritizationRequest extends FormRequest
 	}
 
 	/**
-	 * * الشهرين لازم يكونوا من شهور الدراسة (study_dates) ، لأن الموديل بيحولهم لـ index منها.
-	 * * الفاضي مسموح زي ما كان (الموديل بيتجاهل الصف ده).
+	 * * الشهرين لازم يكونوا بين بداية الدراسة ونهايتها. دراسة اتقصّرت بتفضل محتفظة بصفوفها اللي بعد النهاية الجديدة ،
+	 * * فالصف اللي شهوره ماتغيرتش بيتقبل زي ما هو. والفاضي مسموح زي ما كان (الموديل بيتجاهل الصف ده).
 	 */
 	public function rules(): array
 	{
-		$studyMonths = $this->studyMonths();
+		/** @var Study $study */
+		$study = $this->route('study');
+		$lastMonth = $study->getStudyEndDateAsIndex();
+		$savedRows = $study->securitizations()->get()->keyBy('id');
+		$rules = ['securitizations' => ['nullable', 'array']];
+		foreach ((array) $this->input('securitizations', []) as $index => $row) {
+			foreach (self::DATE_COLUMNS as $column) {
+				$savedMonth = $savedRows->get($row['id'] ?? 0)?->{$column};
+				$rules["securitizations.$index.$column"] = ['bail', 'nullable', 'date_format:Y-m', function (string $attribute, string $value, \Closure $fail) use ($study, $lastMonth, $savedMonth, $index) {
+					$month = $study->getMonthIndexFromStudyStart($value.'-01');
+					if (($month < 0 || $month > $lastMonth) && (is_null($savedMonth) || $month !== (int) $savedMonth)) {
+						$fail(__('Row :row: please choose dates between :start and :end.', [
+							'row' => (int) $index + 1,
+							'start' => Carbon::make($study->getStudyStartDate())->format('m/Y'),
+							'end' => Carbon::make($study->getStudyEndDate())->format('m/Y'),
+						]));
+					}
+				}];
+			}
+		}
 
-		return [
-			'securitizations' => ['nullable', 'array'],
-			'securitizations.*.disbursement_date' => ['nullable', Rule::in($studyMonths)],
-			'securitizations.*.securitization_date' => ['nullable', Rule::in($studyMonths)],
-		];
+		return $rules;
 	}
 
 	public function messages(): array
 	{
-		return [
-			'securitizations.*.disbursement_date.in' => __('Disbursement Date Must Be Within The Study Dates'),
-			'securitizations.*.securitization_date.in' => __('Securitization Date Must Be Within The Study Dates'),
-		];
-	}
+		$message = __('Row :position: please enter the month like this: 2026-05.');
 
-	/**
-	 * * الفورم بيبعت الشهر Y-m ، و study_dates متخزنة Y-m-d (أول الشهر).
-	 *
-	 * @return string[]
-	 */
-	private function studyMonths(): array
-	{
-		/** @var Study $study */
-		$study = $this->route('study');
-
-		return array_map(fn (string $date) => substr($date, 0, 7), array_values($study->getStudyDates()));
+		return array_merge(...array_map(fn (string $column) => ["securitizations.*.$column.date_format" => $message], self::DATE_COLUMNS));
 	}
 }

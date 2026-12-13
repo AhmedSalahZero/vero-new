@@ -372,6 +372,7 @@ import SearchModal from './Models/SearchModal.vue'
 // import VueLoadingTemplate from 'vue-loading-template';
 import axios from 'axios'
 import { computed, onMounted, ref } from 'vue'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 
 import Label from '../../../components/Form/Label.vue'
 // import TextInput from "../Form/TextInput.vue";
@@ -608,6 +609,7 @@ const getModelData = () => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

@@ -106,7 +106,7 @@ class SecuritizationStoreTest extends NonBankingTestCase
 
 		$this->save($study, [$this->row(['disbursement_date' => '2025-05'])])
 			->assertStatus(422)
-			->assertJsonValidationErrors(['securitizations.0.disbursement_date' => __('Disbursement Date Must Be Within The Study Dates')]);
+			->assertJsonValidationErrors(['securitizations.0.disbursement_date' => 'Row 1: please choose dates between 01/2026 and 12/2026.']);
 
 		$this->assertSame([], $this->storedRows($study));
 	}
@@ -117,7 +117,7 @@ class SecuritizationStoreTest extends NonBankingTestCase
 
 		$this->save($study, [$this->row(['securitization_date' => '2028-01'])])
 			->assertStatus(422)
-			->assertJsonValidationErrors(['securitizations.0.securitization_date' => __('Securitization Date Must Be Within The Study Dates')]);
+			->assertJsonValidationErrors(['securitizations.0.securitization_date' => 'Row 1: please choose dates between 01/2026 and 12/2026.']);
 
 		$this->assertSame([], $this->storedRows($study));
 	}
@@ -127,11 +127,26 @@ class SecuritizationStoreTest extends NonBankingTestCase
 		$study = $this->loadStudyFixture('study_140');
 		$studyDates = $study->getStudyDates();
 
-		$this->save($study, [$this->row(['disbursement_date' => '2026-01', 'securitization_date' => '2027-12'])])->assertOk();
+		$this->save($study, [$this->row(['disbursement_date' => '2026-01', 'securitization_date' => '2026-12'])])->assertOk();
 
 		$rows = $this->storedRows($study);
 		$this->assertCount(1, $rows);
 		$this->assertSame(array_search('2026-01-01', $studyDates, true), (int) $rows[0]['disbursement_date']);
-		$this->assertSame(array_search('2027-12-01', $studyDates, true), (int) $rows[0]['securitization_date']);
+		$this->assertSame(array_search('2026-12-01', $studyDates, true), (int) $rows[0]['securitization_date']);
+	}
+
+	public static function textsThatAreNotMonths(): array
+	{
+		return [['05/2026'], ['2026-13'], ['abc'], ['May 2026'], [['x']]];
+	}
+
+	#[\PHPUnit\Framework\Attributes\DataProvider('textsThatAreNotMonths')]
+	public function test_a_month_typed_as_another_text_is_refused_with_its_row(mixed $month): void
+	{
+		$study = $this->loadStudyFixture('study_140');
+
+		$this->save($study, [$this->row(), $this->row(['disbursement_date' => $month])])
+			->assertStatus(422)->assertJsonPath('message', 'Row 2: please enter the month like this: 2026-05.');
+		$this->assertCount(0, $this->storedRows($study));
 	}
 }

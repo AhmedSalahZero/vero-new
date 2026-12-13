@@ -47,6 +47,14 @@ final class StudyRecalculation
 			Study::findOrFail($studyId)->recalculateMicrofinanceTotalCasesCounts((string) $branchType);
 		}
 
+		// 2b. their admin fees and bank funding, as the Microfinance Loans and the Consumer Finance pages' Save does
+		foreach ([Study::MICROFINANCE, Study::CONSUMER_FINANCE] as $revenueStreamType) {
+			$study = Study::findOrFail($studyId);
+			if ($study->getEclAndNewPortfolioFundingRatesForStreamType($revenueStreamType)) {
+				$study->storeProductsAdminFeesAndFunding(new Request(), $revenueStreamType);
+			}
+		}
+
 		// 3. the loans, revenues and the expenses that follow them
 		Study::findOrFail($studyId)->recalculateAllRevenuesLoans(new Request());
 		// 4. the fixed assets and 5. the manpower
@@ -68,6 +76,8 @@ final class StudyRecalculation
 		}
 
 		// 8. income statement (it runs the cash flow first), cash flow and ODA; the balance sheet is read from them
+		(new IncomeStatementController())->index($company, Study::findOrFail($studyId), true);
+		// again: the income statement writes the credit losses of the new months after the first one calculated the tax
 		(new IncomeStatementController())->index($company, Study::findOrFail($studyId), true);
 		$study = Study::findOrFail($studyId);
 		$study->cashFlowForOdas($study->getCashInOutFlowViewVars()['netCashBeforeWorking']);

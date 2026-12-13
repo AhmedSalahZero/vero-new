@@ -200,11 +200,11 @@ use App\Models\NonBankingService\Expense;
 <script src="/custom/js/non-banking-services/select2.js"></script>
 
 <script>
-$(document).on('change','.equity-funding-rate-input-hidden-class',function(){
-	const value = number_unformat($(this).val());
-	const columnIndex = parseInt($(this).attr('data-column-index'));
-	$('input.new-loan-function-rates-js[data-column-index="'+columnIndex+'"]').val(100 - value).trigger('change');
-})
+    $(document).on('change', '.equity-funding-rate-input-hidden-class', function() {
+        // MTL and ODA each have their own table: equity_funding_rates[by-mtls][3] sets new_loans_funding_rates[by-mtls][3]
+        const borrowingRateName = $(this).attr('name').replace('equity_funding_rates', 'new_loans_funding_rates');
+        $('input[name="' + borrowingRateName + '"]').val(Number((100 - number_unformat($(this).val())).toFixed(4))).trigger('change');
+    })
 
     $(document).on('change', '.recalculate-total-branches', function() {
         var totalBranchesCount = 0;

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\NonBankingServices;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\NonBankingServices\StoreNamesRequest;
 use App\Models\Company;
 use App\Traits\NonBankingService;
 use Illuminate\Http\Request;
@@ -25,7 +26,7 @@ class ExistingBranchesController extends Controller
 		];
 	}
 	
-	public function store(Company $company , Request $request)
+	public function store(Company $company , StoreNamesRequest $request)
 	{
 		$company->storeRepeaterRelations($request,['existingBranches'],$company);
 		return response()->json([

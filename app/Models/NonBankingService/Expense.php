@@ -164,7 +164,7 @@ class Expense extends Model
     }
     public function getStartDateFormatted()
     {
-        return app('dateIndexWithDate')[$this->start_date];
+        return is_null($this->start_date) ? null : $this->getStartDateAsString($this->study);
     }
     public function getStartDateYearAndMonth()
     {
@@ -180,7 +180,7 @@ class Expense extends Model
     }
     public function getEndDateFormatted()
     {
-        return !is_null($this->end_date) ? app('dateIndexWithDate')[$this->end_date] : null;
+        return is_null($this->end_date) ? null : $this->getEndDateAsString($this->study);
     }
     public function getEndDateYearAndMonth()
     {
@@ -427,11 +427,34 @@ class Expense extends Model
 	}
 	public function getStartDateAsString(Study $study)
 	{
-		return $study->getDateFromDateIndex($this->getStartDateAsIndex());
+		return $study->getMonthFromStudyStart((int) $this->getStartDateAsIndex());
 	}
 	public function getEndDateAsString(Study $study)
 	{
-		return $study->getDateFromDateIndex($this->getEndDateAsIndex());
+		// an expense that ended after a shortened study is calculated to the study end
+		return $study->getDateFromDateIndex(min((int) $this->getEndDateAsIndex(), $study->getStudyEndDateAsIndex()));
+	}
+	/** the page shows the study end for a later end date and sends these back, so a save does not lose the real months */
+	private static function monthsAfterStudyEnd(?self $expense, Study $study): array
+	{
+		return array_filter([
+			'kept_start_date' => $expense?->getStartDateAsIndex(),
+			'kept_end_date' => $expense?->getEndDateAsIndex(),
+		], fn ($monthIndex) => (int) $monthIndex > $study->getStudyEndDateAsIndex());
+	}
+	/** the month to save: the kept one when the row still shows what the page opened with */
+	public static function monthIndexOfRow(array $row, string $dateColumn, Study $study): ?int
+	{
+		$date = $row[$dateColumn] ?? null;
+		$date = is_array($date) ? convertJsDateToDB($date['year'] ?? null, $date['month'] ?? null) : $date;
+		if (! $date) {
+			return null;
+		}
+		$monthIndex = $study->getMonthIndexFromStudyStart($date);
+		$keptMonth = (int) ($row['kept_'.$dateColumn] ?? 0);
+		$shownMonth = $dateColumn === 'end_date' ? min($keptMonth, $study->getStudyEndDateAsIndex()) : $keptMonth;
+
+		return $keptMonth > $study->getStudyEndDateAsIndex() && $monthIndex === $shownMonth ? $keptMonth : $monthIndex;
 	}
 	public static function generateRow($expense,Study $study,bool $isOneTimeExpense , string $expenseType,array $revenueCategoriesPerRevenue,array $expenseNamesPerCategories , array $positionPerDepartments , array $increaseYearsFormatted)
 	{
@@ -443,6 +466,7 @@ class Expense extends Model
 		return [
 			'fixed_monthly_repeating_amount'=>[
 				 'id'=>$expense ? $expense->id : 0,
+					...self::monthsAfterStudyEnd($expense, $study),
                     'expense_category'=>$expense ? $expense->expense_category : '',
                     'expense_name_id'=>$expense ? $expense->expense_name_id : '',
 					'filteredExpenseNamesOptions'=>$expense ? ($expenseNamesPerCategories[$expense->expense_category]??[])  : [],
@@ -459,6 +483,7 @@ class Expense extends Model
 			],
 			'percentage_of_sales'=>[
 					 'id'=>$expense ? $expense->id : 0,
+					...self::monthsAfterStudyEnd($expense, $study),
                     'expense_category'=>$expense ? $expense->expense_category : '',
                     'expense_name_id'=>$expense ? $expense->expense_name_id : '',
 					'filteredExpenseNamesOptions'=>$expense ? ($expenseNamesPerCategories[$expense->expense_category]??[])  : [],
@@ -478,6 +503,7 @@ class Expense extends Model
 			],
 			'cost_per_unit'=>[
 					 'id'=>$expense ? $expense->id : 0,
+					...self::monthsAfterStudyEnd($expense, $study),
                     'expense_category'=>$expense ? $expense->expense_category : '',
                     'expense_name_id'=>$expense ? $expense->expense_name_id : '',
 					'filteredExpenseNamesOptions'=>$expense ? ($expenseNamesPerCategories[$expense->expense_category]??[])  : [],
@@ -497,6 +523,7 @@ class Expense extends Model
 			],
 			'one_time_expense'=>[
 					 'id'=>$expense ? $expense->id : 0,
+					...self::monthsAfterStudyEnd($expense, $study),
                     'expense_category'=>$expense ? $expense->expense_category : '',
                     'expense_name_id'=>$expense ? $expense->expense_name_id : '',
 					'filteredExpenseNamesOptions'=>$expense ? ($expenseNamesPerCategories[$expense->expense_category]??[])  : [],
@@ -511,6 +538,7 @@ class Expense extends Model
 			],
 			'expense_per_employee'=>[
 					 'id'=>$expense ? $expense->id : 0,
+					...self::monthsAfterStudyEnd($expense, $study),
                     'expense_category'=>$expense ? $expense->expense_category : '',
                     'expense_name_id'=>$expense ? $expense->expense_name_id : '',
 					'filteredExpenseNamesOptions'=>$expense ? ($expenseNamesPerCategories[$expense->expense_category]??[])  : [],

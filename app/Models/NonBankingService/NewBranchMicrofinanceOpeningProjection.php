@@ -92,8 +92,7 @@ class NewBranchMicrofinanceOpeningProjection extends Model
 	}
 	public function getStartDateAsString():string 
 	{
-		$dateWithDateIndex = $this->study->getDateIndexWithDate()[$this->getStartDate()];
-		return $dateWithDateIndex;
+		return $this->study->getMonthFromStudyStart($this->getStartDate());
 	}
 	public function getOperationDate():int
 	{
@@ -101,8 +100,7 @@ class NewBranchMicrofinanceOpeningProjection extends Model
 	}
 	public function getOperationDateAsString():string 
 	{
-		$dateWithDateIndex = $this->study->getDateIndexWithDate()[$this->getOperationDate()];
-		return $dateWithDateIndex;
+		return $this->study->getMonthFromStudyStart($this->getOperationDate());
 	}
 	 public function getOperationDateYearAndMonth()
     {

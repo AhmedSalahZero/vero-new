@@ -8,6 +8,7 @@ import { computed, onMounted, ref } from 'vue'
 import Loading from '../../../components/Common/Loading.vue'
 import Label from '../../../components/Form/Label.vue'
 import Helper from '../../../Helpers/Helper'
+import { useReloadOnBack } from '../../../composables/useReloadOnBack'
 import { objectAsStringAndNumberInterface } from '../../../Helpers/Type'
 // properties
 const dates = ref<string[]>([])
@@ -189,6 +190,7 @@ const submitForm = (e: Event) => {
 		})
 }
 
+useReloadOnBack()
 onMounted(() => {
 	getModelData()
 })

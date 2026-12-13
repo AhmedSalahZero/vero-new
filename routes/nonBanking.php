@@ -73,7 +73,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
              */
                         
             route::get('general-and-reserve-assumption', 'GeneralAndReservationAssumptionController@create')->name('non.banking.create.general.assumption');
-            route::get('general-and-reserve-assumption-old-data', 'GeneralAndReservationAssumptionController@getOldData');
+            route::get('general-and-reserve-assumption-old-data', 'GeneralAndReservationAssumptionController@getOldData')->middleware('cache.headers:no_store');
             route::post('general-and-reserve-assumption', 'GeneralAndReservationAssumptionController@store')->name('non.banking.store.general.assumption');
                         
                       
@@ -85,7 +85,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
              * * Start Leasing Revenue Streams Breakdown
              */
             route::get('revenue-streams-breakdown/leasing', 'LeasingController@create')->name('create.leasing.revenue.stream.breakdown');
-            route::get('leasing-fetch-old-data', 'LeasingController@getOldData');
+            route::get('leasing-fetch-old-data', 'LeasingController@getOldData')->middleware('cache.headers:no_store');
             route::post('revenue-streams-breakdown/leasing', 'LeasingController@store')->name('store.leasing.revenue.stream.breakdown');
             /**
              * * End Leasing Revenue Streams Breakdown
@@ -97,7 +97,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
             */
             route::get('revenue-streams-breakdown/direct-factoring', 'DirectFactoringController@create')->name('create.direct.factoring.revenue.stream.breakdown');
             route::post('revenue-streams-breakdown/direct-factoring', 'DirectFactoringController@store')->name('store.direct.factoring.revenue.stream.breakdown');
-            route::get('direct-factoring-fetch-old-data', 'DirectFactoringController@getOldData');
+            route::get('direct-factoring-fetch-old-data', 'DirectFactoringController@getOldData')->middleware('cache.headers:no_store');
                    
 			/**
 			* * Start Spreadsheet
@@ -120,7 +120,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
              */
             route::get('revenue-streams-breakdown/reverse-factoring', 'ReverseFactoringController@create')->name('create.reverse.factoring.revenue.stream.breakdown');
             route::post('revenue-streams-breakdown/reverse-factoring', 'ReverseFactoringController@store')->name('store.reverse.factoring.revenue.stream.breakdown');
-            route::get('reverse-factoring-fetch-old-data', 'ReverseFactoringController@getOldData');
+            route::get('reverse-factoring-fetch-old-data', 'ReverseFactoringController@getOldData')->middleware('cache.headers:no_store');
             /**
              * * End Reverse Factoring Revenue Streams Breakdown
              */
@@ -131,7 +131,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
              */
             route::get('revenue-streams-breakdown/ijara', 'IjaraMortgageController@create')->name('create.ijara.mortgage.revenue.stream.breakdown');
             route::post('revenue-streams-breakdown/ijara', 'IjaraMortgageController@store')->name('store.ijara.mortgage.revenue.stream.breakdown');
-            route::get('ijara-mortgage-fetch-old-data', 'IjaraMortgageController@getOldData');
+            route::get('ijara-mortgage-fetch-old-data', 'IjaraMortgageController@getOldData')->middleware('cache.headers:no_store');
             route::get('securitization', 'SecuritizationController@create')->name('create.securitization');
             route::post('securitization', 'SecuritizationController@store')->name('store.securitization');
                         
@@ -177,7 +177,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
             route::post('revenue-streams-breakdown/portfolio-mortgage', 'PortfolioMortgageController@store')->name('store.portfolio.mortgage.revenue.stream.breakdown');
             // Route::get('add-new-portfolio-mortgage-category', 'PortfolioMortgageController@addNewCategory')->name('add.new.portfolio.mortgage.category');
             // Route::get('delete-portfolio-mortgage-category/{portfolioMortgageCategory}', 'PortfolioMortgageController@deleteCategory')->name('delete.portfolio.mortgage.category');
-            route::get('portfolio-mortgage-fetch-old-data', 'PortfolioMortgageController@getOldData');
+            route::get('portfolio-mortgage-fetch-old-data', 'PortfolioMortgageController@getOldData')->middleware('cache.headers:no_store');
             /**
              * * End Portfolio Mortgage Revenue Streams Breakdown
              */
@@ -210,13 +210,13 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
              * * Non Banking Expenses
              */
             route::get('expenses', 'ExpensesController@create')->name('non.banking.create.expenses');
-            route::get('expenses-fetch-old-data', 'ExpensesController@expensesGetVueOldData');
+            route::get('expenses-fetch-old-data', 'ExpensesController@expensesGetVueOldData')->middleware('cache.headers:no_store');
             route::post('expenses', 'ExpensesController@store')->name('non.banking.store.expenses');
             route::get('expense-name-from-category', 'ExpensesController@getExpenseNamesForCategory')->name('non.banking.get.expense.name.for.category');
             route::get('expense-name-from-category-only-employees', 'ExpensesController@getExpenseNamesForCategoryOnlyEmployees')->name('non.banking.get.expense.name.for.category.only.in.employee');
             route::get('expense-name-from-category-only-branch', 'ExpensesController@getExpenseNamesForCategoryOnlyBranches')->name('non.banking.get.expense.name.for.category.only.in.branch');
             route::get('fixed-assets/ffe', 'FixedAssetsController@create')->name('non.banking.create.ffe.fixed.assets');
-            route::get('fixed-assets-old-data', 'FixedAssetsController@getOldData');
+            route::get('fixed-assets-old-data', 'FixedAssetsController@getOldData')->middleware('cache.headers:no_store');
             route::post('fixed-assets/ffe', 'FixedAssetsController@store')->name('non.banking.store.ffe.fixed.assets');
             // route::get('fixed-assets/ffe/funding-structure', 'FixedAssetsController@createFundingStructure')->name('create.ffe.funding.structure.fixed.assets');
             // route::post('fixed-assets/ffe/funding-structure', 'FixedAssetsController@storeFunding')->name('store.ffe.funding.structure.fixed.assets');
@@ -236,7 +236,7 @@ Route::group(['prefix'=>NON_BANKING_SERVICE_URL_PREFIX,'middleware'=>'isNonBanki
             route::post('departments', 'ManpowerExpensesController@storeDepartmentPositions')->name('store.department.positions.for.non.banking');
             route::get('manpower', 'ManpowerExpensesController@create')->name('view.manpower.for.non.banking');
             route::post('manpower', 'ManpowerExpensesController@store')->name('store.manpower.for.non.banking');
-            route::get('manpower-expenses-fetch-old-data', 'ManpowerExpensesController@getOldData');
+            route::get('manpower-expenses-fetch-old-data', 'ManpowerExpensesController@getOldData')->middleware('cache.headers:no_store');
 
                         
             route::get('opening-balances', 'OpeningBalancesController@create')->name('view.opening.balances.for.non.banking');

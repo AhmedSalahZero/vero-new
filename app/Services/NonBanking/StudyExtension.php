@@ -94,11 +94,13 @@ final class StudyExtension
 			$generalAssumption->saveQuietly();   // its hook would recalculate the loans now: the whole study is recalculated next
 		}
 
-		foreach (Expense::where('study_id', $study->id)->where('model_name', 'Study')->where('model_id', $study->id)->get() as $expense) {
+		$expenses = Expense::where('study_id', $study->id)->where('model_name', 'Study')->where('model_id', $study->id)->get();
+		$latestEnd = (int) $expenses->max('end_date');
+		foreach ($expenses as $expense) {
 			// the increase of year n is kept at n − 1 (Expense::getIncreaseRateAtYearIndex)
 			self::carryColumns($expense, ['increase_rates'], $lastYearIndex - 1);
-			if (in_array($expense->expense_type, Study::BRANCH_EXPENSE_TYPES, true) && (int) $expense->end_date === $oldEndIndex) {
-				$expense->end_date = $newEndIndex;
+			if (in_array($expense->expense_type, Study::BRANCH_EXPENSE_TYPES, true) && self::endedWithTheStudy($study, (int) $expense->end_date, $oldEndIndex, $latestEnd)) {
+				$expense->end_date = max((int) $expense->end_date, $newEndIndex);
 			}
 			$expense->save();
 		}
@@ -151,6 +153,16 @@ final class StudyExtension
 				$row->{$column} = self::carryForward($series, $toKey);
 			}
 		}
+	}
+
+	/**
+	 * A study that was made shorter first keeps the ends of its longer time. The end of that time was a December, and no
+	 * expense ends after it: an expense that ended earlier was given its own end by the user.
+	 */
+	private static function endedWithTheStudy(Study $study, int $endIndex, int $oldEndIndex, int $latestEndIndex): bool
+	{
+		return $endIndex === $oldEndIndex
+			|| ($endIndex > $oldEndIndex && $endIndex === $latestEndIndex && str_contains($study->getMonthFromStudyStart($endIndex), '-12-'));
 	}
 
 	/** the new branches' rent runs at least as long as the study (the New Branches page asks the same) */

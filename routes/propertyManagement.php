@@ -18,17 +18,17 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
 		Route::get('property-cashflow-forecast-dashboard', 'DashboardController@viewPropertyCashflowForecastDashboard')->name('property.management.view.property.cashflow.forecast.dashboard');   
 		Route::get('dashboard/cashflow-forecast-old-data', 'DashboardController@getCashflowForecastDashboardOldData');
 		Route::post('dashboard/cashflow-forecast-submit', 'DashboardController@submitCashflowForecast')->name('property.management.dashboard.cashflow-forecast.submit');
-        route::get('properties', 'PropertiesController@index')->name('property.management.view.properties');
+        route::get('properties', 'PropertiesController@index')->name('property.management.view.properties')->middleware('cache.headers:no_store');
         route::get('properties/create', 'PropertiesController@create')->name('property.management.create.properties');
         route::get('properties/{property}/edit', 'PropertiesController@edit')->name('property.management.edit.properties');
-        route::get('properties/properties-old-data', 'PropertiesController@getOldData');
+        route::get('properties/properties-old-data', 'PropertiesController@getOldData')->middleware('cache.headers:no_store');
         route::post('properties/create', 'PropertiesController@store')->name('property.management.store.properties');
         route::put('properties/{property}/update', 'PropertiesController@update')->name('property.management.update.properties');
         route::delete('properties/{property}/destroy', 'PropertiesController@destroy')->name('property.management.destroy.properties');
 		route::post('properties/{property}/due-installments', 'PropertiesController@storeDueInstallments')->name('property-managements.properties.due-installments.store');
         
 		route::get('properties/{property}/property-expenses', 'PropertyExpensesController@create')->name('property.management.create.property.expenses');
-		route::get('properties/{property}/property-expenses-old-data', 'PropertyExpensesController@getOldData');
+		route::get('properties/{property}/property-expenses-old-data', 'PropertyExpensesController@getOldData')->middleware('cache.headers:no_store');
 		route::post('properties/{property}/property-expenses', 'PropertyExpensesController@store')->name('property.management.store.property.expenses');
 		route::delete('properties/{property}/property-expenses/{propertyExpense}/destroy', 'PropertyExpensesController@destroy')->name('property.management.destroy.property.expenses');
 		
@@ -36,7 +36,7 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
         route::get('properties/{property}/contracts', 'ContractsController@index')->name('property-managements.properties.contracts.index');
         route::get('properties/{property}/contracts/get', 'ContractsController@getContracts')->name('property-managements.properties.contracts.get');
         route::get('properties/{property}/contracts/create', 'ContractsController@create')->name('property-managements.properties.contracts.create');
-        route::get('properties/{property}/contracts/old-data', 'ContractsController@getOldData')->name('property-managements.properties.contracts.old-data');
+        route::get('properties/{property}/contracts/old-data', 'ContractsController@getOldData')->name('property-managements.properties.contracts.old-data')->middleware('cache.headers:no_store');
         route::post('properties/{property}/contracts/store', 'ContractsController@store')->name('property-managements.properties.contracts.store');
         route::get('properties/{property}/contracts/{contract}/edit', 'ContractsController@edit')->name('property-managements.properties.contracts.edit');
         route::put('properties/{property}/contracts/{contract}/update', 'ContractsController@update')->name('property-managements.properties.contracts.update');
@@ -116,22 +116,22 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
              */
                         
             route::get('general-and-reserve-assumption', 'GeneralAndReservationAssumptionController@create')->name('property.management.create.general.assumption');
-            route::get('general-and-reserve-assumption-old-data', 'GeneralAndReservationAssumptionController@getOldData');
+            route::get('general-and-reserve-assumption-old-data', 'GeneralAndReservationAssumptionController@getOldData')->middleware('cache.headers:no_store');
             route::post('general-and-reserve-assumption', 'GeneralAndReservationAssumptionController@store')->name('property.management.store.general.assumption');
 			
 			
 			route::get('occupied-properties-with-full-rent-coverage-duration', 'OccupiedPropertiesWithFullRentCoverageDurationController@create')->name('property.management.create.occupied.properties.with.full.rent.coverage.duration');
-            route::get('occupied-properties-with-full-rent-coverage-duration-old-data', 'OccupiedPropertiesWithFullRentCoverageDurationController@getOldData');
+            route::get('occupied-properties-with-full-rent-coverage-duration-old-data', 'OccupiedPropertiesWithFullRentCoverageDurationController@getOldData')->middleware('cache.headers:no_store');
             route::post('occupied-properties-with-full-rent-coverage-duration', 'OccupiedPropertiesWithFullRentCoverageDurationController@store')->name('property.management.store.occupied.properties.with.full.rent.coverage.duration');
 			
 			
 			route::get('occupied-properties-with-partial-rent-coverage-duration', 'OccupiedPropertiesWithPartialRentCoverageDurationController@create')->name('property.management.create.occupied.properties.with.partial.rent.coverage.duration');
-            route::get('occupied-properties-with-partial-rent-coverage-duration-old-data', 'OccupiedPropertiesWithPartialRentCoverageDurationController@getOldData');
+            route::get('occupied-properties-with-partial-rent-coverage-duration-old-data', 'OccupiedPropertiesWithPartialRentCoverageDurationController@getOldData')->middleware('cache.headers:no_store');
             route::post('occupied-properties-with-partial-rent-coverage-duration', 'OccupiedPropertiesWithPartialRentCoverageDurationController@store')->name('property.management.store.occupied.properties.with.partial.rent.coverage.duration');
 			
 			
 			route::get('properties-to-be-delivered', 'PropertiesToBeDeliveredController@create')->name('property.management.create.properties.to.be.delivered');
-            route::get('properties-to-be-delivered-old-data', 'PropertiesToBeDeliveredController@getOldData');
+            route::get('properties-to-be-delivered-old-data', 'PropertiesToBeDeliveredController@getOldData')->middleware('cache.headers:no_store');
             route::post('properties-to-be-delivered', 'PropertiesToBeDeliveredController@store')->name('property.management.store.properties.to.be.delivered');
 			
             // route::get('microfinance-branches-assumption', 'MicrofinanceBranchAssumptionsController@create')->name('create.microfinance.branches.assumption');
@@ -171,7 +171,7 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
                         
           
             route::get('expenses', 'ExpensesController@create')->name('property.management.create.expenses');
-            route::get('expenses-fetch-old-data', 'ExpensesController@expensesGetVueOldData');
+            route::get('expenses-fetch-old-data', 'ExpensesController@expensesGetVueOldData')->middleware('cache.headers:no_store');
             route::post('expenses', 'ExpensesController@store')->name('property.management.store.expenses');
 			
 			
@@ -182,11 +182,11 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
             route::get('expense-name-from-category-only-employees', 'ExpensesController@getExpenseNamesForCategoryOnlyEmployees')->name('property.management.get.expense.name.for.category.only.in.employee');
             route::get('expense-name-from-category-only-branch', 'ExpensesController@getExpenseNamesForCategoryOnlyBranches')->name('property.management.get.expense.name.for.category.only.in.branch');
             route::get('fixed-assets/ffe', 'FixedAssetsController@create')->name('property.management.create.ffe.fixed.assets');
-            route::get('fixed-assets-old-data', 'FixedAssetsController@getOldData');
+            route::get('fixed-assets-old-data', 'FixedAssetsController@getOldData')->middleware('cache.headers:no_store');
             route::post('fixed-assets/ffe', 'FixedAssetsController@store')->name('property.management.store.ffe.fixed.assets');
 			
 			route::get('forecasted-properties', 'ForecastedPropertiesController@create')->name('property.management.create.forecasted.properties');
-            route::get('forecasted-properties-fetch-old-data', 'ForecastedPropertiesController@getOldData');
+            route::get('forecasted-properties-fetch-old-data', 'ForecastedPropertiesController@getOldData')->middleware('cache.headers:no_store');
             route::post('forecasted-properties', 'ForecastedPropertiesController@store')->name('property.management.store.forecasted.properties');
 			
             // route::get('fixed-assets/ffe/funding-structure', 'FixedAssetsController@createFundingStructure')->name('create.ffe.funding.structure.fixed.assets');
@@ -207,7 +207,7 @@ Route::group(['prefix'=>PROPERTY_MANAGEMENT_SERVICE_URL_PREFIX,'middleware'=>'is
             route::post('departments', 'ManpowerExpensesController@storeDepartmentPositions')->name('store.department.positions.for.property.management');
             route::get('manpower', 'ManpowerExpensesController@create')->name('view.manpower.for.property.management');
             route::post('manpower', 'ManpowerExpensesController@store')->name('store.manpower.for.property.management');
-            route::get('manpower-expenses-fetch-old-data', 'ManpowerExpensesController@getOldData');
+            route::get('manpower-expenses-fetch-old-data', 'ManpowerExpensesController@getOldData')->middleware('cache.headers:no_store');
 
                         
             route::get('opening-balances', 'OpeningBalancesController@create')->name('view.opening.balances.for.property.management');

@@ -145,7 +145,7 @@ class DepartmentController extends Controller
 		}
 		return view('non_banking_services.departments.form', $this->getViewVars($company,$type,$department));
 	}
-	public function update(Request $request , Company $company , Department $department,string $type){
+	public function update(StoreDepartmentsRequest $request , Company $company , Department $department,string $type){
 		$department->update($this->getCommonData($request,$company,$type));
 		$additionalData = $type == Department::GENERAL ? [
 			'expense_type'=>$request->get('expense_type')

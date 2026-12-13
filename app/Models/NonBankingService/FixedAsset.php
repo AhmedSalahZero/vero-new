@@ -468,6 +468,10 @@ class FixedAsset extends Model
      */
     public function getCounts():array
     {
+        return $this->study->onlyMonthsToStudyEnd($this->countsOfAllMonths());
+    }
+    private function countsOfAllMonths():array
+    {
         $studyDates = $this->study->getCalculatedExtendedStudyDates();
         if ($this->isGeneral()) {
             return (array)$this->ffe_counts;

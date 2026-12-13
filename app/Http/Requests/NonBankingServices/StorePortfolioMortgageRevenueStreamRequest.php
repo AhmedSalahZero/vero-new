@@ -6,6 +6,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class StorePortfolioMortgageRevenueStreamRequest extends FormRequest
 {
+	use SavesEmptyNumbersAsZero;
+
     /**
      * Determine if the user is authorized to make this request.
      *
@@ -15,6 +17,11 @@ class StorePortfolioMortgageRevenueStreamRequest extends FormRequest
     {
         return true;
     }
+
+	public function prepareForValidation(): void
+	{
+		$this->merge(['portfolioMortgageRevenueProjectionByCategories' => $this->emptyNumbersAsZero((array) $this->input('portfolioMortgageRevenueProjectionByCategories', []))]);
+	}
 
     public function rules()
     {

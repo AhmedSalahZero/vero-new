@@ -4,6 +4,7 @@ namespace App\Http\Controllers\NonBankingServices;
 
 use App\Http\Controllers\Controller;
 use App\Models\Company;
+use App\Models\NonBankingService\EclAndNewPortfolioFundingRate;
 use App\Models\NonBankingService\ExistingBranch;
 use App\Models\NonBankingService\Study;
 use App\ReadyFunctions\ConvertFlatRateToDecreasingRate;
@@ -81,33 +82,8 @@ class MicrofinanceLoanController extends Controller
     public function store(Company $company, Request $request, Study $study)
     {
 		
-		$isMonthlyStudy = $study->isMonthlyStudy();
-		 $salesProjects =$study->microfinanceProductSalesProjects ;
-	
-        $salesProjectsPerFundedBy= [];
-        foreach ($salesProjects as $salesProject) {
-            $fundedBy = $salesProject->funded_by;
-            $monthlyLoanAmounts = $salesProject->monthly_loan_amounts?:[];
-            foreach ($monthlyLoanAmounts as $dateAsIndex => $monthlyLoanAmount) {
-                $salesProjectsPerFundedBy[$fundedBy][$dateAsIndex] =  isset($salesProjectsPerFundedBy[$fundedBy][$dateAsIndex]) ? $salesProjectsPerFundedBy[$fundedBy][$dateAsIndex] + $monthlyLoanAmount:$monthlyLoanAmount;
-            }
-        }
-		$totalMonthlyLoanPerMtls = $salesProjectsPerFundedBy['by-mtls']??[];
-		$totalMonthlyLoanPerOdas = $salesProjectsPerFundedBy['by-odas']??[];
-		$fundedRatesForOdas = $request->input('new_loans_funding_rates.by-odas', []);
-		$fundedRatesForByMtls = $request->input('new_loans_funding_rates.by-mtls', []);
-		foreach($totalMonthlyLoanPerMtls as $monthIndex =>  &$value){
-			$yearIndexOrMonthIndex = $isMonthlyStudy ? $monthIndex : $study->getYearIndexFromDateIndex($monthIndex); 
-			 $currentRate = $fundedRatesForByMtls[$yearIndexOrMonthIndex] / 100;
-			 $value = $value * $currentRate ;
-		}
-		foreach($totalMonthlyLoanPerOdas as $monthIndex =>  &$value){
-			$yearIndexOrMonthIndex = $isMonthlyStudy ? $monthIndex : $study->getYearIndexFromDateIndex($monthIndex); 
-			 $currentRate = $fundedRatesForOdas[$yearIndexOrMonthIndex] / 100;
-			 $value = $value * $currentRate ;
-		}
-		
-		$study->storeAdminFeesAndFundingStructureFor($request, Study::MICROFINANCE,[],[],$totalMonthlyLoanPerMtls,$totalMonthlyLoanPerOdas);
+		$request->merge(['new_loans_funding_rates'=>array_replace((array) $request->input('new_loans_funding_rates', []), EclAndNewPortfolioFundingRate::borrowingRates((array) $request->input('equity_funding_rates', [])))]);
+		$study->storeProductsAdminFeesAndFunding($request, Study::MICROFINANCE);
        $study->calculateMicrofinanceLoans();
 	   $study->updateExpensesPercentageAndCostPerUnitsOfSales();
         

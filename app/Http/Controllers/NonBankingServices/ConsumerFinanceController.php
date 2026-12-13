@@ -7,6 +7,7 @@ use App\Http\Requests\StoreAllBranchesMicrofinanceRequest;
 use App\Http\Requests\StoreConsumerfinanceRequest;
 use App\Http\Requests\StoreNewBranchesMicrofinanceRequest;
 use App\Models\Company;
+use App\Models\NonBankingService\EclAndNewPortfolioFundingRate;
 use App\Models\NonBankingService\ExistingBranch;
 use App\Models\NonBankingService\Study;
 use App\ReadyFunctions\ConvertFlatRateToDecreasingRate;
@@ -63,36 +64,9 @@ class ConsumerFinanceController extends Controller
     public function store(Company $company, StoreConsumerfinanceRequest $request, Study $study  )
     {
 
-		$isMonthlyStudy = $study->isMonthlyStudy();
-		
-	
+		$request->merge(['new_loans_funding_rates'=>array_replace((array) $request->input('new_loans_funding_rates', []), EclAndNewPortfolioFundingRate::borrowingRates((array) $request->input('equity_funding_rates', [])))]);
 		$study->storeRepeaterRelations($request,['consumerfinanceProductSalesProjects'],$company);
-		 $salesProjects =$study->consumerfinanceProductSalesProjects ;
-		 $salesProjectsPerFundedBy= [];
-        foreach ($salesProjects as $salesProject) {
-            $fundedBy = $salesProject->funded_by;
-            $monthlyLoanAmounts = $salesProject->monthly_loan_amounts?:[];
-            foreach ($monthlyLoanAmounts as $dateAsIndex => $monthlyLoanAmount) {
-                $salesProjectsPerFundedBy[$fundedBy][$dateAsIndex] =  isset($salesProjectsPerFundedBy[$fundedBy][$dateAsIndex]) ? $salesProjectsPerFundedBy[$fundedBy][$dateAsIndex] + $monthlyLoanAmount:$monthlyLoanAmount;
-            }
-        }
-		
-		
-		$totalMonthlyLoanPerMtls = $salesProjectsPerFundedBy['by-mtls']??[];
-		$totalMonthlyLoanPerOdas = $salesProjectsPerFundedBy['by-odas']??[];
-		$fundedRatesForOdas = $request->input('new_loans_funding_rates.by-odas', []);
-		$fundedRatesForByMtls = $request->input('new_loans_funding_rates.by-mtls', []);
-		foreach($totalMonthlyLoanPerMtls as $monthIndex =>  &$value){
-			$yearIndexOrMonthIndex = $isMonthlyStudy ? $monthIndex : $study->getYearIndexFromDateIndex($monthIndex); 
-			 $currentRate = $fundedRatesForByMtls[$yearIndexOrMonthIndex] / 100;
-			 $value = $value * $currentRate ;
-		}
-		foreach($totalMonthlyLoanPerOdas as $monthIndex =>  &$value){
-			$yearIndexOrMonthIndex = $isMonthlyStudy ? $monthIndex : $study->getYearIndexFromDateIndex($monthIndex); 
-			 $currentRate = $fundedRatesForOdas[$yearIndexOrMonthIndex] / 100;
-			 $value = $value * $currentRate ;
-		}
-		$study->storeAdminFeesAndFundingStructureFor($request, Study::CONSUMER_FINANCE,[],[],$totalMonthlyLoanPerMtls,$totalMonthlyLoanPerOdas);
+		$study->storeProductsAdminFeesAndFunding($request, Study::CONSUMER_FINANCE);
 		$study->calculateConsumerfinanceLoans();
    
 	   $study->updateExpensesPercentageAndCostPerUnitsOfSales();
