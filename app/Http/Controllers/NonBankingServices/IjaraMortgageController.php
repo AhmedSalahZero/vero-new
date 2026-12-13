@@ -88,12 +88,19 @@ class IjaraMortgageController extends Controller
 	
 	public function store(Company $company , StoreIjaraMortgageRevenueStreamRequest $request,Study $study)
 	{
-	//	$study->storeRelationsWithNoRepeater($request,$company,['seasonality']);
 		$study->storeRepeaterRelations($request,$this->getRepeaterRelations(),$company);
 	//	$study->syncSeasonality($request->get('seasonality',[]),Study::IJARA , $company->id );
+		// the admin fees are calculated from the projection, so it is saved before the loans
+		$projection = $request->input('ijaraMortgageRevenueProjectionByCategory.ijara_mortgage_transactions_projections');
+		if(is_array($projection)){
+			$study->ijaraMortgageRevenueProjectionByCategory()->updateOrCreate([],[
+				'company_id'=>$company->id,
+				'ijara_mortgage_transactions_projections'=>array_map(fn ($amount) => $amount ?? 0,$projection),
+			]);
+		}
 		$study->storeFixedLoans($request,Study::IJARA,'ijaraMortgageBreakdowns');
 		$study->updateExpensesPercentageAndCostPerUnitsOfSales();
-		if($request->get('save_button') == 'save'){
+		if($request->get('submit_button') == 'save'){
 			return response()->json([
 				'redirectTo'=>route('create.ijara.mortgage.revenue.stream.breakdown',['company'=>$company->id,'study'=>$study->id])
 			]);
